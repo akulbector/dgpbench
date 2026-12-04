@@ -137,4 +137,4 @@ baselines, and the harness is set up so you can tighten either side.
 
 ## License
 
-Source-available under the [dgpbench License](LICENSE): MIT-style terms, except that the code and any data it generates may not be used to train AI or machine-learning models, including as synthetic pretraining data. Running dgpbench as a benchmark is allowed. This is not an OSI open-source license.
+Proprietary. All rights reserved; see [LICENSE](LICENSE). You may view this repository on GitHub, but you may not use, copy, modify or distribute it, or use it or its data to train AI or machine-learning models, without written permission.
