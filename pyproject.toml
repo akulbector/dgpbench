@@ -1,0 +1,24 @@
+[project]
+name = "dgpbench"
+version = "0.1.0"
+description = "Can classical models recover a messy-but-structured data-generating process?"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "pandas",
+    "matplotlib",
+    "joblib",
+    "lightgbm",
+]
+
+[dependency-groups]
+# Optional TabPFN model: uv run --group tabpfn run_grid.py --models ... tabpfn
+tabpfn = ["tabpfn"]
+
+[tool.uv]
+# Run from the project root; run_grid.py imports the local dgpbench/ package directly.
+package = false

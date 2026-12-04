@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env*
+.vercel/
+# copies made by web/sync.sh
+web/dgpbench/
+web/pilot_results.json
