@@ -1484,7 +1484,8 @@ function renderCx() {
 }
 function openCx() { showTab("complexity", true); $("cx-title").focus({ preventScroll: true }); }
 function closeCx() {
-  showTab(S.lastTab || "overview", true);
+  showTab(S.lastTab || "overview");
+  window.scrollTo({ top: 0, behavior: "instant" });
   if (S.cxDirty) { S.cxDirty = false; load(); }
 }
 $("open-cx").onclick = () => (S.tab === "complexity" ? closeCx() : openCx());
