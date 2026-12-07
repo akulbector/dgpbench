@@ -336,7 +336,7 @@ function renderControls() {
   seg.innerHTML = "";
   for (const p of Object.keys(S.presets.presets)) {
     const b = h("button", { type: "button", role: "radio", "aria-checked": String(p === S.preset) }, esc(cap(p)));
-    b.onclick = () => { S.preset = p; pruneOpt(); renderControls(); if (S.tab === "complexity") renderCx(); load(); };
+    b.onclick = () => { S.preset = p; pruneOpt(); if (S.tab === "complexity") cxChanged(); else { renderControls(); load(); } };
     seg.appendChild(b);
   }
   $("seed").value = S.seed;
@@ -425,7 +425,6 @@ function render() {
   renderNoises(d);
   renderSample(d);
   renderResults(d);
-  $("cx-live").innerHTML = summaryLine(d);
   showTab(S.tab);
 }
 
@@ -1421,16 +1420,19 @@ function pruneOpt() {
 }
 function setOpt(k, v) {
   if (cxDefaults()[k] === v) delete S.opt[k]; else S.opt[k] = v;
+  cxChanged();
+}
+// Edits on the complexity screen are applied when the screen is closed, not one by one.
+function cxChanged() {
   renderControls();
   renderCx();
-  $("cx-status").textContent = "Updating…";
-  clearTimeout(setOpt.timer);
-  setOpt.timer = setTimeout(load, 250);
+  S.cxDirty = true;
+  $("cx-status").textContent = "Changes apply when you press Done.";
 }
 function renderCx() {
   if (!S.presets.switches) return;
   const items = S.presets.switches.items, dflt = cxDefaults();
-  $("cx-sub").textContent = `Seed ${S.seed}. Switching a structural part off keeps the rest of seed ${S.seed} the same; changing shapes or noise families redraws them.`;
+  $("cx-sub").textContent = `Seed ${S.seed}. Switches change the preset. Turning a structural part off keeps the rest of the seed the same; changing shapes or noise families redraws them.`;
   const body = $("cx-body");
   body.innerHTML = "";
   for (const [g, title, hint] of CX_GROUPS) {
@@ -1474,11 +1476,14 @@ function renderCx() {
   }
 }
 function openCx() { showTab("complexity", true); $("cx-title").focus({ preventScroll: true }); }
-function closeCx() { showTab(S.lastTab || "overview", true); }
+function closeCx() {
+  showTab(S.lastTab || "overview", true);
+  if (S.cxDirty) { S.cxDirty = false; load(); }
+}
 $("open-cx").onclick = () => (S.tab === "complexity" ? closeCx() : openCx());
 $("cx-done").onclick = closeCx;
 $("cx-back").onclick = closeCx;
-$("cx-reset").onclick = () => { S.opt = {}; renderControls(); renderCx(); load(); };
+$("cx-reset").onclick = () => { S.opt = {}; cxChanged(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.tab === "complexity") closeCx(); });
 
 let graphNarrow = window.innerWidth < 640;

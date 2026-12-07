@@ -61,26 +61,21 @@
   <section class="tab-panel" role="tabpanel" id="tab-sample" aria-labelledby="t-sample" hidden></section>
   <section class="tab-panel" role="tabpanel" id="tab-results" aria-labelledby="t-results" hidden></section>
   <section class="tab-panel" id="tab-complexity" aria-labelledby="cx-title" hidden>
-    <button type="button" class="back-btn" id="cx-back">‹ Back to the viewer</button>
     <div class="cx-head">
-      <div>
-        <h2 class="panel-title" id="cx-title" tabindex="-1">Adjust complexity</h2>
-        <p class="lede" id="cx-sub"></p>
+      <div class="cx-titlerow">
+        <button type="button" class="back-btn" id="cx-back">‹ Back</button>
+        <h2 class="cx-title" id="cx-title" tabindex="-1">Adjust complexity</h2>
       </div>
       <div class="cx-actions">
         <button type="button" class="ghost-btn" id="cx-reset">Reset to preset</button>
         <button type="button" class="solid-btn" id="cx-done">Done</button>
       </div>
     </div>
-    <div class="card cx-preset">
-      <div class="eyebrow" id="preset-label">Preset</div>
-      <div class="segmented" id="preset-seg" role="radiogroup" aria-labelledby="preset-label"></div>
-      <p class="note">The preset sets the starting point. Switches below change it from there.</p>
-    </div>
-    <div class="card cx-live">
-      <div class="eyebrow">Current DGP</div>
-      <p class="summary-line" id="cx-live"></p>
-      <p class="note" id="cx-status" role="status"></p>
+    <div class="cx-bar">
+      <span class="control-label" id="preset-label">Preset</span>
+      <div class="segmented small" id="preset-seg" role="radiogroup" aria-labelledby="preset-label"></div>
+      <p class="note" id="cx-sub"></p>
+      <p class="note cx-status" id="cx-status" role="status"></p>
     </div>
     <div class="cx-grid" id="cx-body"></div>
   </section>

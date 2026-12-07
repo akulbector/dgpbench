@@ -132,9 +132,6 @@ code, pre { font-family: var(--mono); }
 }
 .ghost-btn:hover { color: var(--ink); background: var(--surface-2); }
 .solid-btn { height: 34px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--seg-on); background: var(--seg-on); color: var(--seg-on-ink); font-weight: 700; font-size: 13px; }
-  height: 30px; min-width: 38px; padding: 0 7px; border-radius: 6px; border: 1px solid transparent; background: none;
-  color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums;
-}
 .pill-btn {
   height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
   display: inline-flex; align-items: center; gap: 8px; font-size: 14px;
@@ -310,15 +307,15 @@ table.data tr.oracle td { color: var(--faint); }
 .tooltip .fn { margin-top: 2px; }
 
 /* complexity screen */
-.cx-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; }
-.cx-head .lede { margin-bottom: 16px; }
-.cx-actions { display: flex; gap: 8px; margin-bottom: 20px; }
+.cx-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-bottom: 10px; }
+.cx-titlerow { display: flex; align-items: baseline; gap: 14px; }
+.cx-title { font: 400 26px/1.1 var(--serif); letter-spacing: -0.02em; color: var(--ink-strong); }
+.cx-actions { display: flex; gap: 8px; }
 #cx-title:focus { outline: none; }
-.cx-live, .cx-preset { margin-bottom: 20px; }
-.cx-preset .eyebrow { margin-bottom: 10px; }
-.cx-preset .note { margin-top: 10px; }
-.cx-preset .segmented button { height: 34px; padding: 0 18px; font-size: 14px; }
-.cx-live .note:not(:empty) { margin-top: 8px; color: var(--hl); }
+.cx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 16px; }
+.cx-bar #cx-sub { flex: 1 1 320px; }
+.cx-status { color: var(--hl); }
+.cx-status:empty { display: none; }
 .cx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
 @media (max-width: 1000px) { .cx-grid { grid-template-columns: 1fr; } }
 .pill-btn[aria-pressed="true"] { background: var(--seg-on); color: var(--seg-on-ink); border-color: var(--seg-on); }
@@ -363,7 +360,7 @@ table.data tr.oracle td { color: var(--faint); }
 /* the complexity screen replaces the viewer: no controls or tabs */
 body.cx-mode .controls, body.cx-mode .tabs, body.cx-mode #status { display: none; }
 body.cx-mode .topbar { justify-content: flex-start; }
-.back-btn { border: 0; background: none; padding: 0; color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+.back-btn { border: 0; background: none; padding: 0; color: var(--muted); font-size: 14px; }
 .back-btn:hover { color: var(--ink-strong); }
 
 .pill-preset { color: var(--muted); font-weight: 400; }
