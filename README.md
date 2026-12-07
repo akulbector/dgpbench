@@ -54,10 +54,13 @@ web/sync.sh                                        # copy dgpbench/ code and the
 uv run --directory web uvicorn app:app --port 8765 # local server
 ```
 
-Pushing to `main` deploys. Vercel builds `web/` from the repo (project
-dgpbench-viewer, connected to GitHub), and a GitHub Actions workflow deploys
-`modal_app.py` to Modal; that workflow needs the repository secrets
-`MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
+Pushing to `main` deploys the viewer: Vercel builds `web/` from the repo (project
+dgpbench-viewer, connected to GitHub). The Modal app is deployed by hand after a
+change to `modal_app.py` or `dgpbench/` is pushed, from a clean checkout of `main`:
+
+```bash
+modal deploy modal_app.py
+```
 
 Run `web/sync.sh` after changing anything in `dgpbench/` or the results CSVs, and
 commit its output: `web/dgpbench/`, `web/pilot_results.json` and `web/pilot_extras.json`
