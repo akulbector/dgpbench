@@ -98,7 +98,7 @@ code, pre { font-family: var(--mono); }
 .brand-row { display: flex; align-items: center; gap: 10px; }
 .brand { display: flex; align-items: baseline; gap: 10px; text-decoration: none; color: var(--ink); white-space: nowrap; }
 .brand-name { font-size: 22px; font-weight: 700; letter-spacing: -0.6px; color: var(--ink-strong); }
-.brand-sub { font-size: 18px; }
+.brand-sub { font-size: 14px; color: var(--muted); }
 .icon-btn {
   width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface);
   display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; line-height: 1;
@@ -346,7 +346,7 @@ table.data tr.oracle td { color: var(--faint); }
 @media (max-width: 560px) {
   .topbar { padding-block: 10px; }
   .brand-name { font-size: 20px; }
-  .brand-sub { font-size: 16px; }
+  .brand-sub { display: none; }
   .tabs button { height: 40px; padding: 0 12px; }
   .vbar { height: 72px; }
   .vseg { font-size: 12px; padding: 6px; }

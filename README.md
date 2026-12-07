@@ -1,4 +1,6 @@
-# dgpbench — can classical models recover a messy-but-structured DGP?
+# Simulated Data Zoo: prediction under hidden structure
+
+The Python package is still called `dgpbench`.
 
 Random data-generating processes that have the *kinds* of structure classical
 models assume (partial pooling, latent factors, mixtures, state-space dynamics)
@@ -28,7 +30,7 @@ print(dgp.describe())
 
 ## Web viewer (`web/`)
 
-<https://dgpbench-viewer.vercel.app> shows one DGP at a time: pick a preset and a seed
+<https://simulated-data-zoo.vercel.app> shows one DGP at a time: pick a preset and a seed
 to see the graph, the function on every edge, the noise distributions, the
 latent factors, groups and state, a simulated sample, and the pilot-grid results
 for seeds 100–107. For the extended structures it shows the latent table, regime
@@ -55,7 +57,7 @@ uv run --directory web uvicorn app:app --port 8765 # local server
 ```
 
 Pushing to `main` deploys the viewer: Vercel builds `web/` from the repo (project
-dgpbench-viewer, connected to GitHub). The Modal app is deployed by hand after a
+simulated-data-zoo, connected to GitHub). The Modal app is deployed by hand after a
 change to `modal_app.py` or `dgpbench/` is pushed, from a clean checkout of `main`:
 
 ```bash

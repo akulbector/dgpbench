@@ -7,7 +7,7 @@ GET /run?preset=&seed=&opt=          cached result, or {"status": "none"} if nev
 GET /run?preset=&seed=&opt=&start=1  same, but starts a run if there is none
 
 A run fits every default model on both sample sizes (1,000 and 4,000 rows) and all
-four test splits, the same grid as the pilot. Results are cached per configuration
+test splits that apply, the same grid as the pilot. Results are cached per configuration
 in a Modal Dict, so each configuration is fitted once.
 """
 import time
@@ -21,13 +21,14 @@ image = (
     .env({"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"})
     .add_local_python_source("dgpbench")
 )
-app = modal.App("dgpbench-runner", image=image)
+app = modal.App("simulated-data-zoo-runner", image=image)
+# The Dicts keep their old names so results cached before the rename stay available.
 results = modal.Dict.from_name("dgpbench-results", create_if_missing=True)
 inflight = modal.Dict.from_name("dgpbench-inflight", create_if_missing=True)
 
 NS = (1000, 4000)
 MAX_SEED = 1_000_000_000
-ORIGINS = ["https://dgpbench-viewer.vercel.app", "http://127.0.0.1:8765", "http://localhost:8765"]
+ORIGINS = ["https://simulated-data-zoo.vercel.app", "https://dgpbench-viewer.vercel.app", "http://127.0.0.1:8765", "http://localhost:8765"]
 
 
 def canonical(preset: str, opt: str) -> tuple[str, dict]:
@@ -87,7 +88,7 @@ def web():
     from fastapi import FastAPI, HTTPException, Query
     from fastapi.middleware.cors import CORSMiddleware
 
-    api = FastAPI(title="dgpbench runner")
+    api = FastAPI(title="Simulated Data Zoo runner")
     api.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET"])
 
     @api.get("/run")

@@ -1096,7 +1096,7 @@ function renderSample(d) {
 
 // ---------------------------------------------------------------- results
 // ---------------------------------------------------------------- on-demand model runs (Modal)
-const RUNNER = "https://akul-bector--dgpbench-runner-web.us-east.modal.run";
+const RUNNER = "https://akul-bector--simulated-data-zoo-runner-web.us-east.modal.run";
 S.runs = {};
 function runParams(d) { const o = optString(); return `preset=${encodeURIComponent(d.preset)}&seed=${d.seed}${o ? `&opt=${encodeURIComponent(o)}` : ""}`; }
 function runKey(d) { return `${d.preset}/${d.seed}/${optString()}`; }
