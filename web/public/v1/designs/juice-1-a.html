@@ -1,0 +1,1993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dgpbench DGP viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;600;700&family=Inter:wght@400;600;700&family=Roboto+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-page: #ffffff;
+    --bg-card: #ffffff;
+    --bg-pill: #fafafa;
+    --bg-pill-hover: #f4f4f4;
+    --bg-tab-rail: #fafafa;
+    --bg-tab-active: #fbfbfc;
+    --bg-complexity: #fcfcfc;
+    --bg-row-highlight: #e3e9ef;
+    --bg-row-hover: #fbfbfc;
+
+    --ink-primary: #222222;
+    --ink-body: #666666;
+    --ink-axis: #777777;
+    --ink-muted: #888888;
+    --ink-tick: #999999;
+
+    --rule-header: #e8e8e8;
+    --rule-rail: #e6e6e6;
+    --rule-main: #dddddd;
+    --rule-stepper: #cccccc;
+    --rule-thead: #d5d5d5;
+    --rule-section: #d9d9d9;
+    --rule-dashed: #eeeeee;
+    --rule-circle: #d8d8d8;
+
+    --accent-key: #1674a2;
+    --chart-grid: #f4f4f4;
+    --chart-axis-end: #aaaaaa;
+    --chart-scatter: #b9b9b9;
+    --chart-mean: #1a1a1a;
+    --chart-noise-line: #4b626d;
+    --chart-noise-fill: #8c9ca8;
+    --chart-norm-line: #6b6b6b;
+    --chart-norm-fill: rgba(181, 181, 181, 0.33);
+    --chart-dot: #54646e;
+
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-num: 'Arimo', sans-serif;
+    --font-mono: 'Roboto Mono', monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    background: var(--bg-page);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--bg-page);
+    color: var(--ink-primary);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 21px;
+  }
+
+  button, input {
+    font-family: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    cursor: pointer;
+  }
+
+  button:focus-visible, a:focus-visible, input:focus-visible {
+    outline: 1.5px solid var(--accent-key);
+    outline-offset: 2px;
+  }
+
+  /* Header */
+  .site-header {
+    background: var(--bg-page);
+    border-bottom: 1px solid var(--rule-header);
+    padding: 18px 46px;
+  }
+
+  .header-top {
+    max-width: 1348px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 44px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: var(--ink-primary);
+    font-size: 22px;
+    line-height: 26px;
+    letter-spacing: -1px;
+    font-weight: 400;
+  }
+
+  .brand strong {
+    font-weight: 700;
+  }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    background: var(--bg-pill);
+    border: 1px solid var(--rule-main);
+    border-radius: 24px;
+    padding: 0 12px;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-body);
+    transition: background-color 150ms ease;
+  }
+
+  .pill-group {
+    padding: 0 6px;
+    gap: 2px;
+  }
+
+  .preset-btn {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 16px;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-body);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .preset-btn:hover {
+    color: var(--ink-primary);
+  }
+
+  .preset-btn.active {
+    background: var(--bg-page);
+    color: var(--ink-primary);
+    font-weight: 600;
+    border: 1px solid var(--rule-main);
+  }
+
+  .stepper-pill {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .stepper-arrow {
+    width: 24px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-muted);
+    transition: background-color 150ms ease, transform 150ms ease, color 150ms ease;
+  }
+
+  .stepper-arrow:hover {
+    background: var(--bg-pill-hover);
+    color: var(--ink-primary);
+  }
+
+  .stepper-arrow.prev:hover {
+    transform: translateX(-1px);
+  }
+
+  .stepper-arrow.next:hover {
+    transform: translateX(1px);
+  }
+
+  .stepper-label {
+    padding: 0 10px;
+    font-family: var(--font-num);
+    font-size: 11px;
+    color: var(--ink-primary);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .stepper-divider {
+    width: 1px;
+    height: 16px;
+    background: var(--rule-stepper);
+  }
+
+  .random-btn {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 11px;
+    color: var(--ink-body);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .random-btn:hover {
+    background: var(--bg-pill-hover);
+    color: var(--ink-primary);
+  }
+
+  .complexity-btn {
+    background: var(--bg-complexity);
+    color: var(--ink-primary);
+    gap: 6px;
+  }
+
+  .complexity-btn:hover {
+    background: var(--bg-pill-hover);
+  }
+
+  .header-sub {
+    max-width: 1348px;
+    margin: 10px auto 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .pilot-picks {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+
+  .pilot-btn {
+    font-family: var(--font-num);
+    font-size: 11px;
+    line-height: 14px;
+    padding: 2px 7px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    color: var(--ink-body);
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .pilot-btn:hover {
+    background: var(--bg-pill);
+    border-color: var(--rule-main);
+    color: var(--ink-primary);
+  }
+
+  .pilot-btn.active {
+    background: var(--bg-row-highlight);
+    border-color: #c9d6e2;
+    color: var(--ink-primary);
+    font-weight: 600;
+  }
+
+  .spec-summary-bar {
+    font-family: var(--font-num);
+    font-size: 11px;
+    color: var(--ink-body);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .spec-summary-bar span {
+    white-space: nowrap;
+  }
+
+  .spec-dot {
+    color: var(--rule-stepper);
+  }
+
+  /* Tab Rail */
+  .tab-rail {
+    background: var(--bg-tab-rail);
+    border-bottom: 1px solid var(--rule-rail);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-rail-inner {
+    max-width: 1176px;
+    margin: 0 auto;
+    display: flex;
+    align-items: stretch;
+    height: 57px;
+  }
+
+  .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 20px;
+    height: 57px;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: color 150ms ease, background-color 200ms ease, border-color 200ms ease;
+  }
+
+  .tab-btn:hover {
+    color: var(--ink-primary);
+  }
+
+  .tab-btn.active {
+    background: var(--bg-tab-active);
+    color: var(--ink-primary);
+    border-bottom-color: var(--ink-primary);
+  }
+
+  .tab-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  /* Main Views */
+  .view-panel {
+    display: none;
+  }
+
+  .view-panel.active {
+    display: block;
+    animation: viewReveal 260ms ease-out both;
+  }
+
+  @keyframes viewReveal {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Overview Layout */
+  .overview-wrap {
+    max-width: 1268px;
+    margin: 0 auto;
+    padding: 28px 46px 72px;
+  }
+
+  .overview-grid {
+    display: grid;
+    grid-template-columns: 64% 1px 1fr;
+    gap: 0;
+    align-items: start;
+  }
+
+  .vertical-rule {
+    width: 1px;
+    background: var(--rule-main);
+    align-self: stretch;
+  }
+
+  .overview-left {
+    padding-right: 28px;
+  }
+
+  .overview-right {
+    padding-left: 24px;
+  }
+
+  .section-title {
+    font-size: 20px;
+    line-height: 24px;
+    font-weight: 400;
+    letter-spacing: -0.3px;
+    color: var(--ink-primary);
+    margin-bottom: 10px;
+  }
+
+  .headline-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding: 12px 0 22px;
+    border-bottom: 1px solid var(--rule-dashed);
+    margin-bottom: 24px;
+    font-size: 12px;
+    color: var(--ink-body);
+  }
+
+  .metric-item strong {
+    font-family: var(--font-num);
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .sub-heading {
+    font-size: 13px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    margin-bottom: 6px;
+  }
+
+  .body-copy {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ink-body);
+    max-width: 520px;
+    margin-bottom: 14px;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--rule-main);
+    border-radius: 7px;
+    padding: 12px;
+    margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-size: 13px;
+    line-height: 16px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-copy {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ink-body);
+    margin-bottom: 10px;
+  }
+
+  .chart-frame {
+    width: 100%;
+    height: 203px;
+    border: 1px solid var(--rule-main);
+    background: var(--bg-page);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .chart-frame svg, .chart-frame canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .two-charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .two-charts .card {
+    margin-bottom: 0;
+  }
+
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--ink-body);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 10px;
+    height: 10px;
+    display: inline-block;
+  }
+
+  .swatch-obs {
+    background: var(--ink-tick);
+  }
+
+  .swatch-hid {
+    background: var(--bg-page);
+    border: 1px dashed var(--ink-tick);
+  }
+
+  /* Tables */
+  .spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 24px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .spec-table thead th {
+    text-align: left;
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    padding: 8px 6px 6px;
+    border-bottom: 2px solid var(--rule-thead);
+    white-space: nowrap;
+  }
+
+  .spec-table thead th.num,
+  .spec-table tbody td.num {
+    text-align: right;
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .spec-table tbody td {
+    padding: 6px 6px;
+    color: var(--ink-body);
+    border-bottom: 1px solid var(--rule-main);
+    vertical-align: middle;
+  }
+
+  .spec-table tbody tr {
+    transition: background-color 120ms ease;
+  }
+
+  .spec-table tbody tr:hover {
+    background: var(--bg-row-hover);
+  }
+
+  .spec-table tbody tr.hl {
+    background: var(--bg-row-highlight);
+  }
+
+  .spec-table tbody tr.hl td {
+    color: var(--ink-primary);
+  }
+
+  .spec-table tbody tr.split-row td {
+    padding: 5px 6px;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-muted);
+    border-top: 1px dashed var(--rule-dashed);
+    border-bottom: 1px solid var(--rule-main);
+    background: var(--bg-pill);
+  }
+
+  .key-tag {
+    display: inline-block;
+    font-size: 10px;
+    line-height: 12px;
+    color: var(--accent-key);
+    background: var(--bg-row-highlight);
+    padding: 2px 5px;
+    border-radius: 3px;
+    margin-left: 4px;
+    font-family: var(--font-sans);
+  }
+
+  .hidden-tag {
+    display: inline-block;
+    font-size: 10px;
+    line-height: 12px;
+    color: var(--ink-body);
+    border: 1px dashed var(--ink-tick);
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: 4px;
+  }
+
+  .formula-strip {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--ink-primary);
+    padding: 12px 14px;
+    background: var(--bg-pill);
+    border: 1px solid var(--rule-main);
+    border-radius: 4px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  /* Wide Section Containers (Graph, How y is made, Hidden, Noise, Sample, Results) */
+  .section-container {
+    max-width: 1290px;
+    margin: 0 auto;
+    padding: 28px 46px 72px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--rule-main);
+  }
+
+  .section-intro {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ink-body);
+    max-width: 720px;
+  }
+
+  /* Toggle Switch */
+  .toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-primary);
+    cursor: pointer;
+    user-select: none;
+    padding: 6px 12px;
+    border: 1px solid var(--rule-main);
+    border-radius: 24px;
+    background: var(--bg-pill);
+  }
+
+  .toggle-label input {
+    accent-color: var(--ink-primary);
+    width: 14px;
+    height: 14px;
+  }
+
+  /* Graph View */
+  .graph-layout {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .dag-frame {
+    border: 1px solid var(--rule-main);
+    border-radius: 7px;
+    background: var(--bg-page);
+    padding: 12px;
+  }
+
+  .dag-svg {
+    width: 100%;
+    height: 440px;
+    display: block;
+  }
+
+  .dag-node {
+    cursor: pointer;
+    transition: opacity 200ms ease;
+  }
+
+  .dag-edge {
+    transition: opacity 200ms ease;
+  }
+
+  .dag-faded {
+    opacity: 0.16;
+  }
+
+  .inspector-card {
+    border: 1px solid var(--rule-main);
+    border-radius: 7px;
+    padding: 16px;
+    background: var(--bg-page);
+  }
+
+  .inspector-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .inspector-meta {
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-bottom: 12px;
+  }
+
+  .inspector-list {
+    list-style: none;
+    margin-top: 10px;
+  }
+
+  .inspector-list li {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 17px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--rule-dashed);
+    color: var(--ink-primary);
+  }
+
+  /* How y is made */
+  .class-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .curves-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .heatmaps-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  /* Pilot Results 2x2 Grid */
+  .results-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 36px 38px;
+  }
+
+  .pilot-results-band {
+    border-top: 1px solid var(--rule-section);
+    padding: 36px 46px 72px;
+    max-width: 1290px;
+    margin: 0 auto;
+  }
+
+  /* Complexity Drawer */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(34, 34, 34, 0.22);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease;
+    z-index: 40;
+  }
+
+  .drawer-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 380px;
+    max-width: 92vw;
+    height: 100vh;
+    background: var(--bg-page);
+    border-left: 1px solid var(--rule-main);
+    transform: translateX(100%);
+    transition: transform 220ms ease-out;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .drawer.open {
+    transform: translateX(0);
+  }
+
+  .drawer-header {
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--rule-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .drawer-body {
+    padding: 18px 20px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .drawer-group {
+    margin-bottom: 20px;
+  }
+
+  .drawer-group-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--ink-muted);
+    margin-bottom: 10px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--rule-dashed);
+  }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 12px;
+    color: var(--ink-primary);
+    cursor: pointer;
+  }
+
+  .check-row input {
+    accent-color: var(--ink-primary);
+    width: 14px;
+    height: 14px;
+  }
+
+  .chip-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .chip {
+    font-size: 11px;
+    padding: 4px 9px;
+    border-radius: 14px;
+    border: 1px solid var(--rule-main);
+    background: var(--bg-pill);
+    color: var(--ink-body);
+  }
+
+  .chip.active {
+    background: var(--bg-row-highlight);
+    border-color: #c9d6e2;
+    color: var(--ink-primary);
+  }
+
+  /* Footer */
+  .site-footer {
+    border-top: 1px solid var(--rule-header);
+    padding: 48px 46px 26px;
+    max-width: 1348px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-body);
+  }
+
+  .site-footer a {
+    color: var(--ink-body);
+    text-decoration: underline;
+  }
+
+  .back-to-top {
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    border: 1px solid var(--rule-circle);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-muted);
+    transition: border-color 150ms ease, transform 150ms ease, color 150ms ease;
+  }
+
+  .back-to-top:hover {
+    border-color: var(--ink-muted);
+    color: var(--ink-primary);
+    transform: translateY(-2px);
+  }
+
+  /* Responsive */
+  @media (max-width: 1024px) {
+    .overview-grid {
+      grid-template-columns: 1fr;
+    }
+    .vertical-rule {
+      display: none;
+    }
+    .overview-left {
+      padding-right: 0;
+    }
+    .overview-right {
+      padding-left: 0;
+      margin-top: 12px;
+    }
+    .graph-layout {
+      grid-template-columns: 1fr;
+    }
+    .curves-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .site-header {
+      padding: 14px 20px;
+    }
+    .brand {
+      font-size: 18px;
+    }
+    .overview-wrap, .section-container, .pilot-results-band {
+      padding: 20px 20px 48px;
+    }
+    .two-charts, .class-compare, .curves-grid, .heatmaps-grid, .results-grid {
+      grid-template-columns: 1fr;
+    }
+    .tab-btn {
+      padding: 0 12px;
+      gap: 8px;
+      font-size: 10px;
+    }
+    .site-footer {
+      padding: 32px 20px 20px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header" id="top">
+  <div class="header-top">
+    <a href="#top" class="brand" aria-label="dgpbench DGP viewer">
+      <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="11" fill="#222222"/>
+        <path d="M6.5 16.5 C9.5 16.5, 9.5 7.5, 12.5 7.5 C15.5 7.5, 15.5 16.5, 17.5 16.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="8" cy="9" r="1.4" fill="#ffffff"/>
+        <circle cx="16.5" cy="9.5" r="1.4" fill="#ffffff"/>
+      </svg>
+      <span><strong>dgpbench</strong> DGP viewer</span>
+    </a>
+
+    <div class="header-controls">
+      <div class="pill pill-group" role="group" aria-label="Complexity preset">
+        <button type="button" class="preset-btn" data-preset="Low">Low</button>
+        <button type="button" class="preset-btn active" data-preset="Medium">Medium</button>
+        <button type="button" class="preset-btn" data-preset="High">High</button>
+      </div>
+
+      <div class="pill stepper-pill" role="group" aria-label="Seed selector">
+        <button type="button" class="stepper-arrow prev" id="seedPrev" aria-label="Previous seed">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span class="stepper-label" id="seedDisplay">Seed 100</span>
+        <button type="button" class="stepper-arrow next" id="seedNext" aria-label="Next seed">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <span class="stepper-divider"></span>
+        <button type="button" class="random-btn" id="seedRandom">Random seed</button>
+      </div>
+
+      <button type="button" class="pill complexity-btn" id="openDrawerBtn">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>
+        Adjust complexity
+      </button>
+    </div>
+  </div>
+
+  <div class="header-sub">
+    <div class="pilot-picks" role="group" aria-label="Pilot seeds">
+      <span>Pilot seeds:</span>
+      <button type="button" class="pilot-btn active" data-seed="100">100</button>
+      <button type="button" class="pilot-btn" data-seed="101">101</button>
+      <button type="button" class="pilot-btn" data-seed="102">102</button>
+      <button type="button" class="pilot-btn" data-seed="103">103</button>
+      <button type="button" class="pilot-btn" data-seed="104">104</button>
+      <button type="button" class="pilot-btn" data-seed="105">105</button>
+      <button type="button" class="pilot-btn" data-seed="106">106</button>
+      <button type="button" class="pilot-btn" data-seed="107">107</button>
+    </div>
+    <div class="spec-summary-bar" id="topSummaryBar">
+      <span>Medium · Seed 100</span>
+      <span class="spec-dot">|</span>
+      <span>Signal R² 61.3%</span>
+      <span class="spec-dot">|</span>
+      <span>SNR 2.0</span>
+      <span class="spec-dot">|</span>
+      <span>Heteroskedastic noise</span>
+    </div>
+  </div>
+</header>
+
+<nav class="tab-rail" role="tablist" aria-label="DGP inspection views">
+  <div class="tab-rail-inner">
+    <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Overview
+    </button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="graph">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><line x1="7.5" y1="8" x2="10.8" y2="15.8"/><line x1="16.5" y1="8" x2="13.2" y2="15.8"/></svg>
+      Graph
+    </button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="how-y">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L14.5 9.5 L21 12 L14.5 14.5 L12 21 L9.5 14.5 L3 12 L9.5 9.5 Z"/></svg>
+      How y is made
+    </button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="hidden">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg>
+      Hidden structure
+    </button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="noise">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 C7 18 8 6 12 6 C16 6 17 18 21 18"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      Noise
+    </button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="sample">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="1.2"/><circle cx="12" cy="6" r="1.2"/><circle cx="18" cy="6" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/><circle cx="6" cy="18" r="1.2"/><circle cx="12" cy="18" r="1.2"/><circle cx="18" cy="18" r="1.2"/></svg>
+      Sample
+    </button>
+    <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="results">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="19" x2="6" y2="11"/><line x1="12" y1="19" x2="12" y2="6"/><line x1="18" y1="19" x2="18" y2="14"/><line x1="3" y1="19" x2="21" y2="19"/></svg>
+      Results
+    </button>
+  </div>
+</nav>
+
+<main>
+  <!-- 1. OVERVIEW TAB -->
+  <section class="view-panel active" id="panel-overview" role="tabpanel">
+    <div class="overview-wrap">
+      <div class="overview-grid">
+        <div class="overview-left">
+          <h1 class="section-title" id="overviewTitle">Overview — Medium, Seed 100</h1>
+          <div class="headline-metrics" id="headlineMetrics">
+            <span class="metric-item"><strong>10</strong> covariates (2 hidden: x6, x8)</span>
+            <span class="metric-item"><strong>2</strong> latent factors (f0, f1)</span>
+            <span class="metric-item"><strong>2</strong> hidden classes (53% / 47%)</span>
+            <span class="metric-item"><strong>30</strong> groups</span>
+            <span class="metric-item"><strong>20</strong> time periods</span>
+            <span class="metric-item">Signal R² <strong>61.3%</strong></span>
+            <span class="metric-item">SNR <strong>2.0</strong></span>
+            <span class="metric-item"><strong>Heteroskedastic</strong> noise</span>
+          </div>
+
+          <div class="two-charts">
+            <div class="card">
+              <div class="card-title">y vs x3 (key covariate)</div>
+              <div class="chart-frame" id="overviewScatter" role="img" aria-label="Scatter plot of y vs x3 showing two hidden classes"></div>
+            </div>
+            <div class="card">
+              <div class="card-title">Distribution of y</div>
+              <div class="chart-frame" id="overviewHist" role="img" aria-label="Histogram of outcome y"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Analyst sees vs. what is hidden</div>
+            <div class="chart-frame" id="overviewSchematic" role="img" aria-label="Schematic separating observed columns from unseen drivers"></div>
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch swatch-obs"></span>Observed (x0–x5, x7, x9, group, t, 6 indicators)</span>
+              <span class="legend-item"><span class="swatch swatch-hid"></span>Hidden (x6, x8, f0, f1, class 0/1, group effects, s_t)</span>
+            </div>
+          </div>
+
+          <div class="two-charts">
+            <div class="card">
+              <div class="card-title">Variance decomposition of y</div>
+              <div class="chart-frame" id="overviewVarianceChart" role="img" aria-label="Stacked variance decomposition across y"></div>
+            </div>
+            <div class="card">
+              <div class="card-title">Noise density: normal vs. DGP</div>
+              <div class="chart-frame" id="overviewNoiseChart" role="img" aria-label="Comparison of normal curve against DGP noise density"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="vertical-rule" aria-hidden="true"></div>
+
+        <div class="overview-right">
+          <div class="sub-heading">Variance breakdown of y (n = 3,000 rows)</div>
+          <table class="spec-table" id="varianceTable">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th class="num">Share</th>
+                <th>Drivers</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <div class="sub-heading">Observed columns (what models receive)</div>
+          <table class="spec-table" id="observedTable">
+            <thead>
+              <tr>
+                <th>Column</th>
+                <th>Type</th>
+                <th class="num">Range / Detail</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <div class="sub-heading">Unseen drivers (hidden from models)</div>
+          <table class="spec-table" id="hiddenTable">
+            <thead>
+              <tr>
+                <th>Quantity</th>
+                <th>Role</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <div class="sub-heading">Structural equation</div>
+          <div class="formula-strip" id="formulaStrip">y = f_DAG(x) + f_lat(f0,f1) + g(class) + s_t + u_g + u_{g,x3}·x3 + σ(x,c)·ε</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pilot Results summary band on Overview -->
+    <div class="pilot-results-band">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Pilot results — Seed 100 (n = 4,000)</h2>
+          <p class="section-intro">Relative RMSE vs. Oracle (1.000) and empirical 90% prediction interval coverage across four evaluation splits.</p>
+        </div>
+        <button type="button" class="pill" onclick="switchTab('results')">Open full Results view →</button>
+      </div>
+      <div class="results-grid" id="overviewResultsGrid"></div>
+    </div>
+  </section>
+
+  <!-- 2. GRAPH TAB -->
+  <section class="view-panel" id="panel-graph" role="tabpanel">
+    <div class="section-container">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Causal Graph (DAG)</h2>
+          <p class="section-intro">Directed structure from latent factors (f0, f1) and covariates (x0–x9) to outcome y. Click any node to inspect its exact structural formula.</p>
+        </div>
+        <label class="toggle-label">
+          <input type="checkbox" id="analystViewToggle">
+          Analyst's view: fade what models can't see
+        </label>
+      </div>
+
+      <div class="graph-layout">
+        <div class="dag-frame">
+          <svg class="dag-svg" id="dagSvg" viewBox="0 0 820 440" role="img" aria-label="Interactive causal DAG"></svg>
+        </div>
+        <aside class="inspector-card" id="nodeInspector">
+          <div class="inspector-title" id="inspTitle">x6 <span class="hidden-tag">HIDDEN</span></div>
+          <div class="inspector-meta" id="inspMeta">Hidden covariate · 3 parent nodes · 1 interaction</div>
+          <div class="formula-strip" id="inspFormula">x6 ← sin(1.92z+2.40)(x1) + cubic(x3) + cubic(x4) + a·b[x3,x4] + ε_Laplace</div>
+          <ul class="inspector-list" id="inspEdges"></ul>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. HOW Y IS MADE TAB -->
+  <section class="view-panel" id="panel-how-y" role="tabpanel">
+    <div class="section-container">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">How y is made</h2>
+          <p class="section-intro">Hidden mixture class offsets, nonlinear univariate covariate effects, heteroskedastic noise scale, and pairwise interaction surfaces.</p>
+        </div>
+      </div>
+
+      <div class="class-compare">
+        <div class="card">
+          <div class="card-title">Class 0 <span class="key-tag">53% share</span></div>
+          <table class="spec-table" style="margin-bottom:0">
+            <tbody>
+              <tr><td>Intercept offset</td><td class="num">0.00</td></tr>
+              <tr><td>Error distribution</td><td class="num">Student-t (df = 6.8)</td></tr>
+              <tr><td>Scale multiplier</td><td class="num">0.92×</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title">Class 1 <span class="hidden-tag">47% share</span></div>
+          <table class="spec-table" style="margin-bottom:0">
+            <tbody>
+              <tr><td>Intercept offset</td><td class="num">−1.19</td></tr>
+              <tr><td>Error distribution</td><td class="num">2-component Gaussian mixture</td></tr>
+              <tr><td>Scale multiplier</td><td class="num">1.18×</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="curves-grid" id="effectCurvesGrid"></div>
+
+      <div class="heatmaps-grid">
+        <div class="card">
+          <div class="card-title">2D Interaction: [x2, x4]</div>
+          <div class="chart-frame" id="heatmap1" style="height:220px"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">2D Interaction: [x0, x6] <span class="hidden-tag">x6 hidden</span></div>
+          <div class="chart-frame" id="heatmap2" style="height:220px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. HIDDEN STRUCTURE TAB -->
+  <section class="view-panel" id="panel-hidden" role="tabpanel">
+    <div class="section-container">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Hidden structure</h2>
+          <p class="section-intro">Latent factor links to y and nonlinear state-space dynamics driving temporal autocorrelation across the 30 groups.</p>
+        </div>
+      </div>
+
+      <div class="two-charts">
+        <div class="card">
+          <div class="card-title">Latent factor f0 → y (logistic link)</div>
+          <div class="chart-frame" id="factorF0Chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Latent factor f1 → y (step function)</div>
+          <div class="chart-frame" id="factorF1Chart"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">State-space trajectories across groups (t = 1 … 20)</div>
+        <div class="formula-strip" style="margin-bottom:12px">s_t = 0.86·s_{t-1} + 0.38·tanh(1.88·s_{t-1}) + drift + noise + common_shock</div>
+        <div class="chart-frame" id="stateTrajectoriesChart" style="height:240px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. NOISE TAB -->
+  <section class="view-panel" id="panel-noise" role="tabpanel">
+    <div class="section-container">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Noise</h2>
+          <p class="section-intro">Non-Gaussian, heavy-tailed, and heteroskedastic residuals compared against a standard normal reference.</p>
+        </div>
+      </div>
+
+      <div class="two-charts">
+        <div class="card">
+          <div class="card-title">Residual density: DGP vs. Standard Normal</div>
+          <div class="chart-frame" id="noiseDetailChart" style="height:240px"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Heteroskedastic scale σ(x3)</div>
+          <div class="chart-frame" id="noiseScaleChart" style="height:240px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. SAMPLE TAB -->
+  <section class="view-panel" id="panel-sample" role="tabpanel">
+    <div class="section-container">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Sample</h2>
+          <p class="section-intro">Simulated observations for the active seed. Hidden covariates (x6, x8), latent factors, and class labels are omitted from the analyst table.</p>
+        </div>
+      </div>
+
+      <div class="two-charts">
+        <div class="card">
+          <div class="card-title">y vs x3 colored by hidden class</div>
+          <div class="chart-frame" id="sampleScatter"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Distribution of y (n = 3,000)</div>
+          <div class="chart-frame" id="sampleHist"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Observed data preview (first 10 rows)</div>
+        <div style="overflow-x:auto">
+          <table class="spec-table" id="sampleDataTable" style="margin-bottom:0">
+            <thead>
+              <tr>
+                <th class="num">row</th>
+                <th class="num">group</th>
+                <th class="num">t</th>
+                <th class="num">x0</th>
+                <th class="num">x1</th>
+                <th class="num">x2</th>
+                <th class="num">x3 <span class="key-tag">key</span></th>
+                <th class="num">x4</th>
+                <th class="num">x5</th>
+                <th class="num">x7</th>
+                <th class="num">x9</th>
+                <th class="num">y</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. RESULTS TAB -->
+  <section class="view-panel" id="panel-results" role="tabpanel">
+    <div class="section-container">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Pilot results — Seed 100 (n = 4,000)</h2>
+          <p class="section-intro">Classical models (GLM, GAM, MLM, HGAM, SEM, GMM, SSM) and LightGBM (GBDT, GBDT+CQR) evaluated against the Oracle (Relative RMSE = 1.000, target 90% coverage).</p>
+        </div>
+      </div>
+      <div class="results-grid" id="fullResultsGrid"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Complexity Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="complexityDrawer" aria-label="Adjust complexity settings">
+  <div class="drawer-header">
+    <span class="sub-heading" style="margin:0">Adjust complexity</span>
+    <button type="button" class="pill" id="closeDrawerBtn">Close</button>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-group">
+      <div class="drawer-group-title">Structural parts</div>
+      <label class="check-row"><span>Causal graph edges</span><input type="checkbox" checked data-struct="dag"></label>
+      <label class="check-row"><span>Hidden covariates (x6, x8)</span><input type="checkbox" checked data-struct="hiddenCov"></label>
+      <label class="check-row"><span>Latent factors (f0, f1)</span><input type="checkbox" checked data-struct="latent"></label>
+      <label class="check-row"><span>Group intercepts & slopes</span><input type="checkbox" checked data-struct="groups"></label>
+      <label class="check-row"><span>State-space dynamics (s_t)</span><input type="checkbox" checked data-struct="state"></label>
+      <label class="check-row"><span>Hidden mixture classes</span><input type="checkbox" checked data-struct="mixture"></label>
+      <label class="check-row"><span>Pairwise interactions</span><input type="checkbox" checked data-struct="interactions"></label>
+      <label class="check-row"><span>Nonlinear transforms</span><input type="checkbox" checked data-struct="transforms"></label>
+    </div>
+
+    <div class="drawer-group">
+      <div class="drawer-group-title">Allowed function shapes</div>
+      <div class="chip-wrap" id="shapeChips">
+        <button type="button" class="chip active">linear</button>
+        <button type="button" class="chip active">cubic</button>
+        <button type="button" class="chip active">sinusoid</button>
+        <button type="button" class="chip active">logistic</button>
+        <button type="button" class="chip active">step</button>
+        <button type="button" class="chip active">tanh</button>
+      </div>
+    </div>
+
+    <div class="drawer-group">
+      <div class="drawer-group-title">Noise families</div>
+      <div class="chip-wrap" id="noiseChips">
+        <button type="button" class="chip active">Student-t</button>
+        <button type="button" class="chip active">Laplace</button>
+        <button type="button" class="chip active">Gaussian mixture</button>
+        <button type="button" class="chip active">Heteroskedastic</button>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<footer class="site-footer">
+  <div>© 2026 dgpbench. Built for <a href="#top">methodological evaluation</a> — not a product.</div>
+  <a href="#top" class="back-to-top" aria-label="Back to top">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+  </a>
+</footer>
+
+<script>
+(() => {
+  // Deterministic PRNG (Mulberry32)
+  function mulberry32(a) {
+    return function() {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function randn(rng) {
+    let u = 0, v = 0;
+    while (u === 0) u = rng();
+    while (v === 0) v = rng();
+    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  }
+
+  const state = {
+    preset: 'Medium',
+    seed: 100,
+    activeTab: 'overview',
+    analystFade: false,
+    selectedNode: 'x6'
+  };
+
+  // Pilot results data for Seed 100 (exact values from brief)
+  const pilotSplits = [
+    {
+      title: 'Random split',
+      copy: 'i.i.d. test rows from the same distribution.',
+      rows: [
+        { model: 'GBDT', rmse: '1.168', cov: '83.5%', hl: true },
+        { model: 'SSM', rmse: '1.173', cov: '89.0%' },
+        { model: 'HGAM', rmse: '1.179', cov: '89.8%' },
+        { model: 'GAM', rmse: '1.195', cov: '89.1%' },
+        { model: 'GBDT+CQR', rmse: '1.208', cov: '91.3%' },
+        { model: 'MLM', rmse: '1.286', cov: '89.4%' },
+        { model: 'SEM', rmse: '1.292', cov: '89.7%' },
+        { model: 'GLM', rmse: '1.360', cov: '89.5%' },
+        { model: 'GMM', rmse: '1.388', cov: '89.3%' }
+      ]
+    },
+    {
+      title: 'New groups split',
+      copy: 'Test rows from groups unseen during training.',
+      rows: [
+        { model: 'GBDT', rmse: '1.410', cov: '75.9%', hl: true },
+        { model: 'GBDT+CQR', rmse: '1.417', cov: '86.9%' },
+        { model: 'SSM', rmse: '1.438', cov: '89.1%' },
+        { model: 'HGAM', rmse: '1.448', cov: '90.4%' },
+        { model: 'GLM', rmse: '1.562', cov: '89.5%' }
+      ]
+    },
+    {
+      title: 'Future split',
+      copy: 'Test rows from later time periods (t > 15).',
+      rows: [
+        { model: 'GBDT', rmse: '1.155', cov: '81.6%', hl: true },
+        { model: 'SSM', rmse: '1.168', cov: '88.7%' },
+        { model: 'HGAM', rmse: '1.176', cov: '90.0%' },
+        { model: 'GLM', rmse: '1.432', cov: '89.5%' }
+      ]
+    },
+    {
+      title: 'Extrapolate split',
+      copy: 'Test covariates drawn from a wider support.',
+      rows: [
+        { model: 'SSM', rmse: '1.247', cov: '84.8%', hl: true },
+        { model: 'HGAM', rmse: '1.250', cov: '88.8%' },
+        { model: 'GBDT', rmse: '1.275', cov: '83.3%' },
+        { model: 'GBDT+CQR', rmse: '1.286', cov: '89.8%' },
+        { model: 'GLM', rmse: '1.419', cov: '89.5%' }
+      ]
+    }
+  ];
+
+  // DAG Nodes & Formulas
+  const dagNodes = [
+    { id: 'f0', x: 250, y: 48, type: 'latent', hidden: true, formula: 'f0 ~ N(0, 1)', edges: ['f0 → x0, x1, x2 (indicators)', 'f0 → y (logistic link)'] },
+    { id: 'f1', x: 570, y: 48, type: 'latent', hidden: true, formula: 'f1 ~ N(0, 1)', edges: ['f1 → x4, x5, x7 (indicators)', 'f1 → y (step function)', 'f1 × x2 → y'] },
+    { id: 'x0', x: 80, y: 155, type: 'obs', hidden: false, formula: 'x0 ← 0.62·f0 + ε', edges: ['x0 → y (linear + interaction [x0,x6])'] },
+    { id: 'x1', x: 170, y: 155, type: 'obs', hidden: false, formula: 'x1 ← 0.54·f0 + ε', edges: ['x1 → x6 (sin(1.92z+2.40))'] },
+    { id: 'x2', x: 260, y: 155, type: 'obs', hidden: false, formula: 'x2 ← 0.48·f0 + ε', edges: ['x2 → y (cubic)', 'x2 × x4 → y'] },
+    { id: 'x3', x: 360, y: 155, type: 'key', hidden: false, formula: 'x3 ~ N(0, 1) [key covariate]', edges: ['x3 → x6 (cubic)', 'x3 → y (random slope u_{g,x3})'] },
+    { id: 'x4', x: 460, y: 155, type: 'obs', hidden: false, formula: 'x4 ← 0.51·f1 + ε', edges: ['x4 → x6 (cubic)', 'x4 → y (tanh)'] },
+    { id: 'x5', x: 550, y: 155, type: 'obs', hidden: false, formula: 'x5 ← 0.45·f1 + ε', edges: ['x5 → x8 (linear)'] },
+    { id: 'x7', x: 640, y: 155, type: 'obs', hidden: false, formula: 'x7 ← 0.58·f1 + ε', edges: ['x7 → y (linear)'] },
+    { id: 'x9', x: 730, y: 155, type: 'obs', hidden: false, formula: 'x9 ~ N(0, 1)', edges: ['x9 → x8 (sin)'] },
+    { id: 'x6', x: 310, y: 275, type: 'hidden', hidden: true, formula: 'x6 ← sin(1.92z+2.40)(x1) + cubic(x3) + cubic(x4) + a·b[x3,x4] + ε_Laplace', edges: ['x1 → x6: sin(1.92z + 2.40)', 'x3 → x6: cubic(x3)', 'x4 → x6: cubic(x4)', '[x3, x4] → x6: interaction a·b', 'Noise: Laplace(0, 0.42)'] },
+    { id: 'x8', x: 560, y: 275, type: 'hidden', hidden: true, formula: 'x8 ← 0.71·x5 + sin(1.4·x9) + ε', edges: ['x5 → x8: 0.71·x5', 'x9 → x8: sin(1.4·x9)', 'x8 → y: nonlinear effect'] },
+    { id: 'y',  x: 410, y: 390, type: 'outcome', hidden: false, formula: 'y = f_DAG(x) + f_lat(f0,f1) + g(class) + s_t + u_g + u_{g,x3}·x3 + σ(x,c)·ε', edges: ['Noise: 38.7%', 'Causal DAG: 36.6%', 'Latent factors: 11.4%', 'State-space: 8.4%', 'Group intercepts: 3.6%', 'Random slope (x3): 3.2%'] }
+  ];
+
+  const dagEdges = [
+    ['f0','x0'],['f0','x1'],['f0','x2'],['f0','y'],
+    ['f1','x4'],['f1','x5'],['f1','x7'],['f1','y'],
+    ['x1','x6'],['x3','x6'],['x4','x6'],
+    ['x5','x8'],['x9','x8'],
+    ['x0','y'],['x2','y'],['x3','y'],['x4','y'],['x6','y'],['x7','y'],['x8','y']
+  ];
+
+  function getDgpSpec(preset, seed) {
+    const isDefault = preset === 'Medium' && seed === 100;
+    const rng = mulberry32(seed * 997 + (preset === 'Low' ? 1 : preset === 'Medium' ? 2 : 3));
+    const r2 = isDefault ? 61.3 : +(preset === 'Low' ? 74 + rng() * 8 : preset === 'Medium' ? 56 + rng() * 12 : 44 + rng() * 12).toFixed(1);
+    const snr = isDefault ? 2.0 : +(r2 / (100 - r2)).toFixed(1);
+    const c0 = isDefault ? 53 : Math.round(45 + rng() * 18);
+    const groups = preset === 'Low' ? 15 : preset === 'Medium' ? 30 : 45;
+    const periods = preset === 'Low' ? 10 : preset === 'Medium' ? 20 : 30;
+    const hiddenCovs = preset === 'Low' ? ['x6'] : preset === 'Medium' ? ['x6', 'x8'] : ['x6', 'x8', 'x9'];
+
+    const variance = isDefault ? [
+      { name: 'Noise', share: 38.7, drivers: 'Heteroskedastic (t / GMM)', hl: false },
+      { name: 'Causal DAG', share: 36.6, drivers: 'x0, x2, x3, x4, x6, x8', hl: false },
+      { name: 'Latent factors', share: 11.4, drivers: 'f0 (logistic), f1 (step)', hl: true },
+      { name: 'State-space', share: 8.4, drivers: 'Nonlinear AR(1) + shock', hl: false },
+      { name: 'Group intercepts', share: 3.6, drivers: `${groups} groups`, hl: false },
+      { name: 'Random slope (x3)', share: 3.2, drivers: 'u_{g,x3} · x3', hl: false },
+      { name: 'Factor-by-X', share: 2.6, drivers: 'f1 × x2', hl: false }
+    ] : [
+      { name: 'Noise', share: +(100 - r2).toFixed(1), drivers: 'Heteroskedastic', hl: false },
+      { name: 'Causal DAG', share: +(r2 * 0.56).toFixed(1), drivers: 'x0–x9', hl: false },
+      { name: 'Latent factors', share: +(r2 * 0.18).toFixed(1), drivers: 'f0, f1', hl: true },
+      { name: 'State-space', share: +(r2 * 0.12).toFixed(1), drivers: 'Nonlinear AR(1)', hl: false },
+      { name: 'Group intercepts', share: +(r2 * 0.06).toFixed(1), drivers: `${groups} groups`, hl: false },
+      { name: 'Random slope (x3)', share: +(r2 * 0.05).toFixed(1), drivers: 'u_{g,x3} · x3', hl: false },
+      { name: 'Factor-by-X', share: +(r2 * 0.03).toFixed(1), drivers: 'f1 × x2', hl: false }
+    ];
+
+    return { r2, snr, c0, c1: 100 - c0, groups, periods, hiddenCovs, variance };
+  }
+
+  function renderTables(spec) {
+    const varBody = document.querySelector('#varianceTable tbody');
+    varBody.innerHTML = spec.variance.map(v => `
+      <tr class="${v.hl ? 'hl' : ''}">
+        <td>${v.name}</td>
+        <td class="num">${v.share.toFixed(1)}%</td>
+        <td>${v.drivers}</td>
+      </tr>
+    `).join('');
+
+    const obsCols = [
+      ['x0', 'float', '[−2.8, 2.9]'],
+      ['x1', 'float', '[−2.6, 2.7]'],
+      ['x2', 'float', '[−2.5, 2.8]'],
+      ['x3', 'float', '[−2.9, 2.8]', true],
+      ['x4', 'float', '[−2.7, 2.6]'],
+      ['x5', 'float', '[−2.5, 2.7]'],
+      ['x7', 'float', '[−2.6, 2.9]'],
+      ['x9', 'float', '[−2.7, 2.5]'],
+      ['group', 'int', `${spec.groups} levels`],
+      ['period t', 'int', `${spec.periods} steps`],
+      ['z0 … z5', 'float', '6 factor indicators']
+    ];
+    document.querySelector('#observedTable tbody').innerHTML = obsCols.map(c => `
+      <tr>
+        <td>${c[0]}${c[3] ? '<span class="key-tag">key</span>' : ''}</td>
+        <td>${c[1]}</td>
+        <td class="num">${c[2]}</td>
+      </tr>
+    `).join('');
+
+    const hidCols = [
+      [spec.hiddenCovs.join(', '), 'Hidden covariates'],
+      ['f0, f1', 'Latent factors'],
+      [`class 0 / 1 (${spec.c0}% / ${spec.c1}%)`, 'Hidden mixture class'],
+      ['u_g, u_{g,x3}', 'Group intercepts & x3 slopes'],
+      ['s_t', 'Time-varying latent state']
+    ];
+    document.querySelector('#hiddenTable tbody').innerHTML = hidCols.map(c => `
+      <tr>
+        <td>${c[0]}</td>
+        <td>${c[1]}</td>
+      </tr>
+    `).join('');
+  }
+
+  function renderScatter(containerId, seed, colorByClass = false) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const rng = mulberry32(seed * 131 + 7);
+    const W = 400, H = 203, pad = 28;
+    let dots = '';
+    for (let i = 0; i < 320; i++) {
+      const cls = rng() < 0.53 ? 0 : 1;
+      const x3 = randn(rng) * 0.95;
+      const y = (cls === 0 ? 0.45 : -0.75) + 0.72 * x3 + 0.14 * x3 * x3 + randn(rng) * 0.78;
+      const px = pad + ((x3 + 3) / 6) * (W - pad * 1.6);
+      const py = H - pad - ((y + 3.8) / 7.6) * (H - pad * 1.6);
+      if (px > pad && px < W - 10 && py > 10 && py < H - pad) {
+        const fill = colorByClass ? (cls === 0 ? '#1674a2' : '#4b626d') : '#9aa3aa';
+        dots += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2" fill="${fill}" fill-opacity="0.52"/>`;
+      }
+    }
+    el.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <line x1="${pad}" y1="${H-pad}" x2="${W-10}" y2="${H-pad}" stroke="#dddddd"/>
+        <line x1="${pad}" y1="10" x2="${pad}" y2="${H-pad}" stroke="#dddddd"/>
+        <line x1="${pad}" y1="${H/2}" x2="${W-10}" y2="${H/2}" stroke="#f4f4f4"/>
+        <line x1="${W/2}" y1="10" x2="${W/2}" y2="${H-pad}" stroke="#f4f4f4"/>
+        ${dots}
+        <rect x="248" y="64" width="16" height="16" rx="2" fill="#1a1a1a"/>
+        <text x="256" y="76" text-anchor="middle" fill="#ffffff" font-family="Arimo" font-size="10" font-weight="700">0</text>
+        <rect x="136" y="122" width="16" height="16" rx="2" fill="#1a1a1a"/>
+        <text x="144" y="134" text-anchor="middle" fill="#ffffff" font-family="Arimo" font-size="10" font-weight="700">1</text>
+        <text x="${W/2}" y="${H-6}" text-anchor="middle" fill="#777777" font-family="Arimo" font-size="10">x3</text>
+        <text x="11" y="${H/2}" text-anchor="middle" fill="#777777" font-family="Arimo" font-size="10" transform="rotate(-90 11 ${H/2})">y</text>
+      </svg>`;
+  }
+
+  function renderHistogram(containerId, seed) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const rng = mulberry32(seed * 211 + 3);
+    const bins = new Array(24).fill(0);
+    for (let i = 0; i < 1200; i++) {
+      const cls = rng() < 0.53 ? 0 : 1;
+      const y = (cls === 0 ? 0.5 : -0.7) + randn(rng) * 1.15;
+      const idx = Math.floor(((y + 4) / 8) * bins.length);
+      if (idx >= 0 && idx < bins.length) bins[idx]++;
+    }
+    const maxB = Math.max(...bins, 1);
+    const W = 400, H = 203, pad = 28;
+    const bw = (W - pad * 1.5) / bins.length;
+    const bars = bins.map((b, i) => {
+      const bh = (b / maxB) * (H - pad * 1.8);
+      return `<rect x="${(pad + i * bw + 1).toFixed(1)}" y="${(H - pad - bh).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${bh.toFixed(1)}" fill="#b8c0c6"/>`;
+    }).join('');
+    el.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <line x1="${pad}" y1="${H-pad}" x2="${W-10}" y2="${H-pad}" stroke="#dddddd"/>
+        <line x1="${pad}" y1="10" x2="${pad}" y2="${H-pad}" stroke="#dddddd"/>
+        ${bars}
+        <text x="${W/2}" y="${H-6}" text-anchor="middle" fill="#777777" font-family="Arimo" font-size="10">y</text>
+        <text x="11" y="${H/2}" text-anchor="middle" fill="#777777" font-family="Arimo" font-size="10" transform="rotate(-90 11 ${H/2})">Count</text>
+      </svg>`;
+  }
+
+  function renderSchematic() {
+    const el = document.getElementById('overviewSchematic');
+    if (!el) return;
+    const obs = ['x0','x1','x2','x3','x4','x5','x7','x9','g','t'];
+    const hid = ['x6','x8','f0','f1','c','s_t'];
+    const W = 680, H = 203;
+    let items = '';
+    obs.forEach((lbl, i) => {
+      const cx = 62 + i * 60;
+      const cy = i % 2 === 0 ? 44 : 68;
+      items += `<circle cx="${cx}" cy="${cy}" r="14" fill="${lbl==='x3'?'#1674a2':'#8f979e'}"/><text x="${cx}" y="${cy+3.5}" text-anchor="middle" fill="#fff" font-family="Arimo" font-size="10" font-weight="700">${lbl}</text>`;
+    });
+    hid.forEach((lbl, i) => {
+      const cx = 110 + i * 92;
+      const cy = 152;
+      items += `<circle cx="${cx}" cy="${cy}" r="15" fill="#ffffff" stroke="#888888" stroke-dasharray="3 2"/><text x="${cx}" y="${cy+3.5}" text-anchor="middle" fill="#555555" font-family="Arimo" font-size="10">${lbl}</text>`;
+    });
+    el.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}">
+        <line x1="16" y1="104" x2="${W-16}" y2="104" stroke="#dddddd" stroke-dasharray="4 3"/>
+        <text x="20" y="96" fill="#777777" font-family="Inter" font-size="10">OBSERVED BY MODELS</text>
+        <text x="20" y="120" fill="#777777" font-family="Inter" font-size="10">HIDDEN FROM MODELS</text>
+        ${items}
+      </svg>`;
+  }
+
+  function renderVarianceChart(spec) {
+    const el = document.getElementById('overviewVarianceChart');
+    if (!el) return;
+    const W = 400, H = 203, pad = 28;
+    const shades = ['#e4e7ea','#c5ccd2','#9ea8b0','#78858f','#56646e','#3b464f','#1f262b'];
+    let x = pad;
+    const totalW = W - pad * 1.5;
+    let bars = '';
+    spec.variance.forEach((v, i) => {
+      const w = (v.share / 100) * totalW;
+      bars += `<rect x="${x.toFixed(1)}" y="54" width="${Math.max(w-1,1).toFixed(1)}" height="84" fill="${shades[i % shades.length]}"/>`;
+      if (w > 28) {
+        bars += `<text x="${(x + w/2).toFixed(1)}" y="100" text-anchor="middle" fill="${i<2?'#222':'#fff'}" font-family="Arimo" font-size="10" font-weight="600">${v.share.toFixed(0)}%</text>`;
+      }
+      x += w;
+    });
+    el.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}">
+        <line x1="${pad}" y1="156" x2="${W-14}" y2="156" stroke="#dddddd"/>
+        ${bars}
+        <text x="${pad}" y="42" fill="#666666" font-family="Inter" font-size="10">Noise (38.7%) + Causal DAG (36.6%) + Latent & State (24.7%)</text>
+        <text x="${W/2}" y="176" text-anchor="middle" fill="#777777" font-family="Arimo" font-size="10">Share of Var(y)</text>
+      </svg>`;
+  }
+
+  function renderNoiseDensity(containerId, seed) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const W = 400, H = 203, pad = 26;
+    const normPts = [], dgpPts = [];
+    for (let i = 0; i <= 60; i++) {
+      const z = -3.8 + (i / 60) * 7.6;
+      const px = pad + (i / 60) * (W - pad * 1.6);
+      const yn = Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+      const yd = 0.58 * Math.exp(-Math.abs(z + 0.15) * 1.05) * 0.65 + 0.42 * Math.exp(-0.5 * Math.pow((z - 0.65)/0.72, 2)) / 2.2;
+      normPts.push(`${px.toFixed(1)},${(H - pad - yn * 300).toFixed(1)}`);
+      dgpPts.push(`${px.toFixed(1)},${(H - pad - yd * 300).toFixed(1)}`);
+    }
+    const rng = mulberry32(seed * 313);
+    let dots = '';
+    for (let i = 0; i < 90; i++) {
+      const px = pad + rng() * (W - pad * 1.6);
+      dots += `<circle cx="${px.toFixed(1)}" cy="${(H - pad + 6 + rng()*6).toFixed(1)}" r="1.2" fill="#54646e" opacity="0.65"/>`;
+    }
+    el.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <line x1="${pad}" y1="${H-pad}" x2="${W-10}" y2="${H-pad}" stroke="#dddddd"/>
+        <polygon points="${pad},${H-pad} ${normPts.join(' ')} ${W-15},${H-pad}" fill="rgba(181,181,181,0.33)"/>
+        <polyline points="${normPts.join(' ')}" fill="none" stroke="#6b6b6b" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <polygon points="${pad},${H-pad} ${dgpPts.join(' ')} ${W-15},${H-pad}" fill="rgba(140,156,168,0.38)"/>
+        <polyline points="${dgpPts.join(' ')}" fill="none" stroke="#4b626d" stroke-width="1.75"/>
+        ${dots}
+        <text x="${W-16}" y="24" text-anchor="end" fill="#4b626d" font-family="Inter" font-size="10">— DGP residual</text>
+        <text x="${W-16}" y="38" text-anchor="end" fill="#6b6b6b" font-family="Inter" font-size="10">-- Standard normal</text>
+      </svg>`;
+  }
+
+  function renderResultsGrids() {
+    const html = pilotSplits.map(sp => `
+      <div class="card" style="margin-bottom:0">
+        <div class="card-title">${sp.title}</div>
+        <div class="card-copy">${sp.copy}</div>
+        <table class="spec-table" style="margin-bottom:0">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th class="num">Rel. RMSE</th>
+              <th class="num">90% Cov.</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${sp.rows.map(r => `
+              <tr class="${r.hl ? 'hl' : ''}">
+                <td>${r.model}</td>
+                <td class="num">${r.rmse}</td>
+                <td class="num">${r.cov}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `).join('');
+    document.getElementById('overviewResultsGrid').innerHTML = html;
+    document.getElementById('fullResultsGrid').innerHTML = html;
+  }
+
+  function renderDag() {
+    const svg = document.getElementById('dagSvg');
+    const nodeMap = Object.fromEntries(dagNodes.map(n => [n.id, n]));
+    let edgesSvg = '';
+    dagEdges.forEach(([u, v]) => {
+      const a = nodeMap[u], b = nodeMap[v];
+      const faded = state.analystFade && (a.hidden || b.hidden);
+      edgesSvg += `<line class="dag-edge ${faded ? 'dag-faded' : ''}" x1="${a.x}" y1="${a.y+18}" x2="${b.x}" y2="${b.y-18}" stroke="${a.hidden||b.hidden?'#888888':'#bbbbbb'}" stroke-width="1.3" ${a.hidden||b.hidden?'stroke-dasharray="4 3"':''}/>`;
+    });
+
+    let nodesSvg = '';
+    dagNodes.forEach(n => {
+      const faded = state.analystFade && n.hidden;
+      const isSel = state.selectedNode === n.id;
+      const fill = n.id === 'y' ? '#222222' : n.type === 'key' ? '#e3e9ef' : n.hidden ? '#fafafa' : '#ffffff';
+      const stroke = isSel ? '#1674a2' : n.id === 'y' ? '#222222' : n.hidden ? '#777777' : '#bbbbbb';
+      const textFill = n.id === 'y' ? '#ffffff' : '#222222';
+      nodesSvg += `
+        <g class="dag-node ${faded ? 'dag-faded' : ''}" data-node="${n.id}">
+          <circle cx="${n.x}" cy="${n.y}" r="20" fill="${fill}" stroke="${stroke}" stroke-width="${isSel?2.2:1.2}" ${n.hidden?'stroke-dasharray="3 2"':''}/>
+          <text x="${n.x}" y="${n.y+4}" text-anchor="middle" fill="${textFill}" font-family="Arimo" font-size="11" font-weight="700">${n.id}</text>
+        </g>`;
+    });
+
+    svg.innerHTML = edgesSvg + nodesSvg;
+    svg.querySelectorAll('.dag-node').forEach(g => {
+      g.addEventListener('click', () => {
+        state.selectedNode = g.dataset.node;
+        updateInspector();
+        renderDag();
+      });
+    });
+  }
+
+  function updateInspector() {
+    const n = dagNodes.find(d => d.id === state.selectedNode) || dagNodes[0];
+    document.getElementById('inspTitle').innerHTML = `${n.id} ${n.hidden ? '<span class="hidden-tag">HIDDEN</span>' : n.type==='key' ? '<span class="key-tag">key</span>' : ''}`;
+    document.getElementById('inspMeta').textContent = n.hidden ? 'Unobserved by models' : n.id === 'y' ? 'Target outcome variable' : 'Observed column in dataset';
+    document.getElementById('inspFormula').textContent = n.formula;
+    document.getElementById('inspEdges').innerHTML = n.edges.map(e => `<li>${e}</li>`).join('');
+  }
+
+  function renderHowY() {
+    const curves = [
+      { id: 'x0', title: 'x0 effect (linear)', fn: x => 0.45 * x },
+      { id: 'x2', title: 'x2 effect (cubic)', fn: x => 0.25 * x * x * x - 0.4 * x },
+      { id: 'x3', title: 'x3 effect (key + slope)', fn: x => 0.65 * x + 0.18 * x * x },
+      { id: 'x4', title: 'x4 effect (tanh)', fn: x => 0.85 * Math.tanh(1.2 * x) },
+      { id: 'x6', title: 'x6 effect [HIDDEN]', fn: x => 0.7 * Math.sin(1.6 * x) },
+      { id: 'sig', title: 'Heteroskedastic σ(x3)', fn: x => 0.55 + 0.32 * Math.exp(0.35 * x) }
+    ];
+    document.getElementById('effectCurvesGrid').innerHTML = curves.map(c => {
+      const pts = [];
+      for (let i = 0; i <= 40; i++) {
+        const x = -2.2 + (i / 40) * 4.4;
+        const y = c.fn(x);
+        const px = 24 + (i / 40) * 260;
+        const py = 110 - y * 36;
+        pts.push(`${px.toFixed(1)},${Math.max(12, Math.min(168, py)).toFixed(1)}`);
+      }
+      return `
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">${c.title}</div>
+          <div class="chart-frame" style="height:160px">
+            <svg viewBox="0 0 300 180">
+              <line x1="24" y1="110" x2="284" y2="110" stroke="#eeeeee"/>
+              <line x1="154" y1="12" x2="154" y2="168" stroke="#eeeeee"/>
+              <polyline points="${pts.join(' ')}" fill="none" stroke="#4b626d" stroke-width="2"/>
+            </svg>
+          </div>
+        </div>`;
+    }).join('');
+
+    renderHeatmap('heatmap1', (a, b) => a * b * 0.6);
+    renderHeatmap('heatmap2', (a, b) => Math.sin(a * 1.4) * b * 0.7);
+  }
+
+  function renderHeatmap(id, fn) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const cols = 16, rows = 10, cw = 24, ch = 18;
+    let rects = '';
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const a = -2 + (c / (cols - 1)) * 4;
+        const b = -2 + (r / (rows - 1)) * 4;
+        const v = Math.max(-1, Math.min(1, fn(a, b) / 2.2));
+        const lum = Math.round(235 - (v + 1) * 75);
+        rects += `<rect x="${24 + c*cw}" y="${16 + r*ch}" width="${cw-1}" height="${ch-1}" fill="rgb(${lum},${lum+4},${lum+8})"/>`;
+      }
+    }
+    el.innerHTML = `<svg viewBox="0 0 430 210">${rects}</svg>`;
+  }
+
+  function renderHiddenTab(seed) {
+    const drawCurve = (id, fn) => {
+      const pts = [];
+      for (let i = 0; i <= 50; i++) {
+        const x = -2.5 + (i / 50) * 5;
+        const px = 28 + (i / 50) * 340;
+        const py = 100 - fn(x) * 55;
+        pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+      }
+      document.getElementById(id).innerHTML = `
+        <svg viewBox="0 0 400 203">
+          <line x1="28" y1="100" x2="368" y2="100" stroke="#eeeeee"/>
+          <polyline points="${pts.join(' ')}" fill="none" stroke="#4b626d" stroke-width="2"/>
+        </svg>`;
+    };
+    drawCurve('factorF0Chart', x => 1 / (1 + Math.exp(-1.8 * x)) - 0.5);
+    drawCurve('factorF1Chart', x => x > 0.2 ? 0.65 : -0.55);
+
+    const rng = mulberry32(seed * 733);
+    let paths = '';
+    for (let g = 0; g < 8; g++) {
+      let s = randn(rng) * 0.4;
+      const pts = [];
+      for (let t = 0; t < 20; t++) {
+        s = 0.86 * s + 0.38 * Math.tanh(1.88 * s) + randn(rng) * 0.25;
+        const px = 32 + (t / 19) * 740;
+        const py = 120 - s * 22;
+        pts.push(`${px.toFixed(1)},${Math.max(16, Math.min(224, py)).toFixed(1)}`);
+      }
+      paths += `<polyline points="${pts.join(' ')}" fill="none" stroke="${g===0?'#1674a2':'#8c9ca8'}" stroke-width="${g===0?2:1.2}" opacity="${g===0?1:0.65}"/>`;
+    }
+    document.getElementById('stateTrajectoriesChart').innerHTML = `
+      <svg viewBox="0 0 800 240">
+        <line x1="32" y1="120" x2="772" y2="120" stroke="#eeeeee"/>
+        ${paths}
+      </svg>`;
+  }
+
+  function renderSampleTable(seed) {
+    const rng = mulberry32(seed * 509);
+    let rows = '';
+    for (let i = 1; i <= 10; i++) {
+      const grp = Math.floor(rng() * 30) + 1;
+      const t = Math.floor(rng() * 20) + 1;
+      const vals = Array.from({length: 8}, () => (randn(rng)).toFixed(2));
+      const y = (0.7 * parseFloat(vals[3]) + randn(rng) * 1.1).toFixed(2);
+      rows += `<tr><td class="num">${i}</td><td class="num">${grp}</td><td class="num">${t}</td>${vals.map(v=>`<td class="num">${v}</td>`).join('')}<td class="num"><strong>${y}</strong></td></tr>`;
+    }
+    document.querySelector('#sampleDataTable tbody').innerHTML = rows;
+  }
+
+  function renderAll() {
+    const spec = getDgpSpec(state.preset, state.seed);
+    document.getElementById('seedDisplay').textContent = `Seed ${state.seed}`;
+    document.getElementById('overviewTitle').textContent = `Overview — ${state.preset}, Seed ${state.seed}`;
+    document.getElementById('topSummaryBar').innerHTML = `
+      <span>${state.preset} · Seed ${state.seed}</span>
+      <span class="spec-dot">|</span>
+      <span>Signal R² ${spec.r2}%</span>
+      <span class="spec-dot">|</span>
+      <span>SNR ${spec.snr}</span>
+      <span class="spec-dot">|</span>
+      <span>Heteroskedastic noise</span>`;
+
+    document.getElementById('headlineMetrics').innerHTML = `
+      <span class="metric-item"><strong>10</strong> covariates (${spec.hiddenCovs.length} hidden: ${spec.hiddenCovs.join(', ')})</span>
+      <span class="metric-item"><strong>2</strong> latent factors (f0, f1)</span>
+      <span class="metric-item"><strong>2</strong> hidden classes (${spec.c0}% / ${spec.c1}%)</span>
+      <span class="metric-item"><strong>${spec.groups}</strong> groups</span>
+      <span class="metric-item"><strong>${spec.periods}</strong> time periods</span>
+      <span class="metric-item">Signal R² <strong>${spec.r2}%</strong></span>
+      <span class="metric-item">SNR <strong>${spec.snr}</strong></span>
+      <span class="metric-item"><strong>Heteroskedastic</strong> noise</span>`;
+
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === state.preset));
+    document.querySelectorAll('.pilot-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.seed) === state.seed));
+
+    renderTables(spec);
+    renderScatter('overviewScatter', state.seed, false);
+    renderHistogram('overviewHist', state.seed);
+    renderSchematic();
+    renderVarianceChart(spec);
+    renderNoiseDensity('overviewNoiseChart', state.seed);
+    renderResultsGrids();
+    renderDag();
+    updateInspector();
+    renderHowY();
+    renderHiddenTab(state.seed);
+    renderNoiseDensity('noiseDetailChart', state.seed);
+    renderScatter('sampleScatter', state.seed, true);
+    renderHistogram('sampleHist', state.seed);
+    renderSampleTable(state.seed);
+
+    // Noise scale chart
+    const pts = [];
+    for (let i = 0; i <= 40; i++) {
+      const x = -2.5 + (i / 40) * 5;
+      const s = 0.55 + 0.35 * Math.exp(0.35 * x);
+      pts.push(`${(28 + (i/40)*340).toFixed(1)},${(205 - s * 75).toFixed(1)}`);
+    }
+    document.getElementById('noiseScaleChart').innerHTML = `
+      <svg viewBox="0 0 400 240">
+        <line x1="28" y1="205" x2="368" y2="205" stroke="#dddddd"/>
+        <polyline points="${pts.join(' ')}" fill="none" stroke="#4b626d" stroke-width="2"/>
+        <text x="200" y="228" text-anchor="middle" fill="#777777" font-family="Arimo" font-size="10">x3</text>
+      </svg>`;
+  }
+
+  window.switchTab = function(tabId) {
+    state.activeTab = tabId;
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      const active = b.dataset.tab === tabId;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', active);
+    });
+    document.querySelectorAll('.view-panel').forEach(p => {
+      p.classList.toggle('active', p.id === `panel-${tabId}`);
+    });
+  };
+
+  // Event listeners
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => window.switchTab(b.dataset.tab)));
+  document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => { state.preset = b.dataset.preset; renderAll(); }));
+  document.querySelectorAll('.pilot-btn').forEach(b => b.addEventListener('click', () => { state.seed = Number(b.dataset.seed); renderAll(); }));
+  document.getElementById('seedPrev').addEventListener('click', () => { state.seed = Math.max(1, state.seed - 1); renderAll(); });
+  document.getElementById('seedNext').addEventListener('click', () => { state.seed += 1; renderAll(); });
+  document.getElementById('seedRandom').addEventListener('click', () => { state.seed = Math.floor(100 + Math.random() * 900); renderAll(); });
+  document.getElementById('analystViewToggle').addEventListener('change', e => { state.analystFade = e.target.checked; renderDag(); });
+
+  // Drawer
+  const drawer = document.getElementById('complexityDrawer');
+  const backdrop = document.getElementById('drawerBackdrop');
+  const toggleDrawer = open => {
+    drawer.classList.toggle('open', open);
+    backdrop.classList.toggle('open', open);
+  };
+  document.getElementById('openDrawerBtn').addEventListener('click', () => toggleDrawer(true));
+  document.getElementById('closeDrawerBtn').addEventListener('click', () => toggleDrawer(false));
+  backdrop.addEventListener('click', () => toggleDrawer(false));
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => c.classList.toggle('active')));
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

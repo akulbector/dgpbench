@@ -5,190 +5,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dgpbench DGP viewer</title>
+<script>
+  try { const t = localStorage.getItem("dgp-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Noto+Serif:wght@400&display=swap">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="viz-root">
-  <header class="bar">
-    <div class="bar-inner">
-      <a class="brand" href="/">dgpbench <span>DGP viewer</span></a>
-      <form class="controls" id="controls" aria-label="Choose a DGP">
-        <div class="seg" id="preset-seg" role="radiogroup" aria-label="Complexity preset"></div>
-        <div class="seed">
-          <label for="seed">Seed</label>
-          <button type="button" class="step" id="seed-dec" aria-label="Previous seed">‹</button>
-          <input id="seed" type="number" min="0" step="1" value="100" inputmode="numeric">
-          <button type="button" class="step" id="seed-inc" aria-label="Next seed">›</button>
-        </div>
-        <button type="button" class="btn" id="seed-rand">Random seed</button>
-        <button type="button" class="btn primary" id="open-cx" aria-haspopup="dialog">Adjust complexity<span class="count" id="cx-count" hidden></span></button>
-      </form>
-    </div>
-  </header>
-
-  <div class="page">
-    <section class="intro">
-      <p class="eyebrow" id="eyebrow">Loading</p>
-      <h1 id="headline">A random data-generating process</h1>
-      <p class="lede" id="lede">dgpbench simulates data from random recipes that mix a nonlinear causal graph, latent factors, group effects, a time-varying state and a hidden mixture. Pick a complexity preset and a seed to see one recipe.</p>
-      <div class="pilot-pick" id="pilot-pick"></div>
-    </section>
-
-    <div id="status" class="status" role="status"></div>
-
-    <div id="main" hidden>
-      <nav class="tabs" role="tablist" aria-label="Sections" id="tabs"></nav>
-
-      <!-- Overview -->
-      <section class="tab-panel" role="tabpanel" id="tab-overview" aria-labelledby="t-overview">
-        <div class="facts" id="facts"></div>
-        <div class="two">
-          <div class="block">
-            <h2>What makes up y</h2>
-            <p class="hint">Share of the variance of y from each part, in a simulated sample of 3,000 rows.</p>
-            <div id="ov-shares"></div>
-          </div>
-          <div class="block">
-            <h2>What the analyst sees</h2>
-            <p class="hint">Models only get the visible columns. Everything on the right drives y but never appears in the data.</p>
-            <div class="ledger" id="ledger"></div>
-          </div>
-        </div>
-        <div class="block" id="ov-results"></div>
-        <details class="block raw">
-          <summary>Full text description</summary>
-          <pre id="describe"></pre>
-        </details>
-      </section>
-
-      <!-- Graph -->
-      <section class="tab-panel" role="tabpanel" id="tab-graph" aria-labelledby="t-graph" hidden>
-        <div class="graph-tools">
-          <div class="legend" id="graph-legend"></div>
-          <label class="switch"><input type="checkbox" id="analyst-view"> <span>Analyst's view: fade what models can't see</span></label>
-        </div>
-        <div class="graph-layout">
-          <div class="graph-box">
-            <div id="graph" class="graph"></div>
-            <p class="hint">Data flows top to bottom. Hover a line to see its function; click a box to see how that variable is made.</p>
-          </div>
-          <aside class="inspector" id="detail" aria-live="polite"></aside>
-        </div>
-      </section>
-
-      <!-- How y is made -->
-      <section class="tab-panel" role="tabpanel" id="tab-outcome" aria-labelledby="t-outcome" hidden>
-        <p class="tab-lede" id="outcome-lede"></p>
-        <div class="row">
-          <div class="block">
-            <h2>Parts of y</h2>
-            <div id="var-shares"></div>
-            <p class="hint">Parts can be correlated, so the shares need not add to 100%.</p>
-          </div>
-          <div class="block" id="class-card">
-            <h2>Hidden classes</h2>
-            <p class="hint">Each row belongs to one class. The class decides which functions, offset and noise apply.</p>
-            <div id="class-shares"></div>
-            <div id="gate-plot"></div>
-          </div>
-          <div class="block" id="hetero-card">
-            <h2>Noise size</h2>
-            <div id="hetero-plot"></div>
-          </div>
-        </div>
-        <div class="block">
-          <h2>Effect of each covariate on y</h2>
-          <p class="hint">Each panel shows how one covariate shifts y, before standardising. Inputs are on a standardised scale.</p>
-          <div class="legend" id="class-legend"></div>
-          <div class="grid" id="outcome-terms"></div>
-        </div>
-        <div class="block" id="outcome-inter-wrap">
-          <h2>Interactions in y</h2>
-          <p class="hint">Blue cells lower y, red cells raise it. The colour scale is shared within each panel only.</p>
-          <div class="grid" id="outcome-inter"></div>
-        </div>
-      </section>
-
-      <!-- Hidden structure -->
-      <section class="tab-panel" role="tabpanel" id="tab-latent" aria-labelledby="t-latent" hidden>
-        <div class="block" id="factor-panel">
-          <h2>Latent factors</h2>
-          <p class="hint">Factors are never observed. Each one shifts y and shows up only through noisy indicator columns.</p>
-          <div id="factors"></div>
-        </div>
-        <div class="block">
-          <h2>Groups and time</h2>
-          <p class="hint">Rows belong to groups and periods. Each group gets its own intercept, slope and state path.</p>
-          <div class="row">
-            <div class="card"><h3>Group intercept from z1</h3><div id="u-plot"></div></div>
-            <div class="card"><h3>State: expected change per period</h3><div id="state-step"></div><p class="hint" id="state-note"></p></div>
-            <div class="card"><h3>State paths, first 8 groups</h3><div id="state-paths"></div></div>
-            <div class="card"><h3>Rows per group</h3><div id="group-sizes"></div></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Noise -->
-      <section class="tab-panel" role="tabpanel" id="tab-noise" aria-labelledby="t-noise" hidden>
-        <p class="tab-lede">Every noise source is centred and scaled so its middle 50% has the same width as a standard normal. The grey curve is the standard normal, for comparison. Heavy tails and extra bumps are what make these DGPs hard.</p>
-        <div class="grid" id="noises"></div>
-      </section>
-
-      <!-- Sample -->
-      <section class="tab-panel" role="tabpanel" id="tab-sample" aria-labelledby="t-sample" hidden>
-        <div class="row">
-          <div class="block wide">
-            <h2 id="scatter-title">y against the key covariate</h2>
-            <div class="legend" id="scatter-legend"></div>
-            <div id="scatter"></div>
-          </div>
-          <div class="block">
-            <h2>Distribution of y</h2>
-            <div id="y-hist"></div>
-          </div>
-        </div>
-        <div class="block">
-          <h2>First rows of the data</h2>
-          <p class="hint">These are the columns a model gets. Hidden covariates and the true mean are not included.</p>
-          <div class="table-wrap" id="preview"></div>
-        </div>
-      </section>
-
-      <!-- Results -->
-      <section class="tab-panel" role="tabpanel" id="tab-results" aria-labelledby="t-results" hidden>
-        <div class="block" id="pilot-panel">
-          <h2>How each model did on this DGP</h2>
-          <p class="hint" id="metric-hint"></p>
-          <div class="seg-row"><div class="seg small" id="pilot-n" role="radiogroup" aria-label="Training rows"></div><div class="seg small" id="pilot-metric" role="radiogroup" aria-label="Metric"></div></div>
-          <div class="table-wrap" id="pilot-table"></div>
-        </div>
-        <div class="block empty" id="pilot-empty" hidden></div>
-      </section>
-    </div>
+<header class="topbar">
+  <div class="brand-row">
+    <a class="brand" href="./"><span class="brand-name">dgpbench</span><span class="brand-sub">DGP viewer</span></a>
+    <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch theme"></button>
   </div>
-  <div class="drawer" id="cx" hidden>
-    <div class="backdrop" id="cx-backdrop"></div>
-    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="cx-title">
-      <header class="sheet-head">
-        <div>
-          <h2 id="cx-title">Adjust complexity</h2>
-          <p class="hint" id="cx-sub"></p>
-        </div>
-        <button type="button" class="step close" id="cx-close" aria-label="Close">×</button>
-      </header>
-      <div class="sheet-body" id="cx-body"></div>
-      <footer class="sheet-foot">
-        <button type="button" class="btn" id="cx-reset">Reset to preset</button>
-        <span class="hint" id="cx-status"></span>
-        <button type="button" class="btn primary" id="cx-done">Done</button>
-      </footer>
-    </section>
-  </div>
-  <div id="tooltip" class="tooltip" hidden></div>
-</div>
-<script src="/app.js"></script>
+  <form class="controls" id="controls" aria-label="Choose a DGP">
+    <div class="control-card">
+      <label class="control-label" for="seed">Seed</label>
+      <div class="stepper">
+        <button type="button" id="seed-dec" aria-label="Previous seed">‹</button>
+        <input id="seed" type="number" min="0" step="1" value="100" inputmode="numeric">
+        <button type="button" id="seed-inc" aria-label="Next seed">›</button>
+      </div>
+      <button type="button" class="ghost-btn" id="seed-rand">Random seed</button>
+    </div>
+    <button type="button" class="pill-btn" id="open-cx" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>
+      Adjust complexity<span class="pill-preset" id="pill-preset"></span><span class="count" id="cx-count" hidden></span>
+    </button>
+  </form>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Sections" id="tabs"></nav>
+<div id="status" class="status" role="status"></div>
+
+<main class="page" id="main" hidden>
+  <section class="tab-panel" role="tabpanel" id="tab-overview" aria-labelledby="t-overview"></section>
+  <section class="tab-panel" role="tabpanel" id="tab-graph" aria-labelledby="t-graph" hidden>
+    <div class="graph-tools">
+      <label class="check"><input type="checkbox" id="analyst-view"> <span>Analyst’s view</span></label>
+      <p class="note">Dashed nodes are hidden from models. Select a node to inspect its links; hover a line to see its function.</p>
+    </div>
+    <div class="feature">
+      <section class="card graph-card">
+        <div class="eyebrow">Covariates, factors &amp; outcome</div>
+        <div class="graph-scroll" id="graph"></div>
+        <div class="legend" id="graph-legend"></div>
+      </section>
+      <aside class="card inspect" id="detail" aria-live="polite"></aside>
+    </div>
+  </section>
+  <section class="tab-panel" role="tabpanel" id="tab-outcome" aria-labelledby="t-outcome" hidden></section>
+  <section class="tab-panel" role="tabpanel" id="tab-latent" aria-labelledby="t-latent" hidden></section>
+  <section class="tab-panel" role="tabpanel" id="tab-noise" aria-labelledby="t-noise" hidden></section>
+  <section class="tab-panel" role="tabpanel" id="tab-sample" aria-labelledby="t-sample" hidden></section>
+  <section class="tab-panel" role="tabpanel" id="tab-results" aria-labelledby="t-results" hidden></section>
+  <section class="tab-panel" id="tab-complexity" aria-labelledby="cx-title" hidden>
+    <button type="button" class="back-btn" id="cx-back">‹ Back to the viewer</button>
+    <div class="cx-head">
+      <div>
+        <h2 class="panel-title" id="cx-title" tabindex="-1">Adjust complexity</h2>
+        <p class="lede" id="cx-sub"></p>
+      </div>
+      <div class="cx-actions">
+        <button type="button" class="ghost-btn" id="cx-reset">Reset to preset</button>
+        <button type="button" class="solid-btn" id="cx-done">Done</button>
+      </div>
+    </div>
+    <div class="card cx-preset">
+      <div class="eyebrow" id="preset-label">Preset</div>
+      <div class="segmented" id="preset-seg" role="radiogroup" aria-labelledby="preset-label"></div>
+      <p class="note">Low, medium and high set the starting point. Switches below change it from there.</p>
+    </div>
+    <div class="card cx-live">
+      <div class="eyebrow">Current DGP</div>
+      <p class="summary-line" id="cx-live"></p>
+      <p class="note" id="cx-status" role="status"></p>
+    </div>
+    <div class="cx-grid" id="cx-body"></div>
+  </section>
+</main>
+
+<div id="tooltip" class="tooltip" hidden></div>
+<script src="app.js"></script>
 </body>
 </html>
