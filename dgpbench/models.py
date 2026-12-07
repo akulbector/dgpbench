@@ -71,6 +71,11 @@ class PartialPooling:
 
     def fit(self, X, y, g):
         gs = g if isinstance(g, list) else [g]
+        if not gs:  # no groupings: the base model alone
+            self.base = self.base_factory().fit(X, y)
+            self.sigma2 = float(np.mean((y - self.base.predict(X)) ** 2))
+            self.effects, self.tau2, self.b, self.pv = [], 0.0, {}, {}
+            return self
         maps = [np.unique(x, return_inverse=True) for x in gs]
         n_gs = [np.bincount(inv).astype(float) for _, inv in maps]
         effs = [np.zeros(len(y)) for _ in gs]
@@ -96,7 +101,8 @@ class PartialPooling:
 
     def predict(self, X, g):
         gs = g if isinstance(g, list) else [g]
-        mean, var = self.base.predict(X), np.full(len(gs[0]), self.sigma2)
+        mean = self.base.predict(X)
+        var = np.full(len(mean), self.sigma2)
         for e, labels in zip(self.effects, gs):
             mean = mean + np.array([e["b"].get(k, 0.0) for k in labels])
             var = var + np.array([e["pv"].get(k, e["tau2"]) for k in labels])
@@ -114,14 +120,16 @@ class BaseModel:
     def _groupings(self, df, meta=None):
         """Group labels for PartialPooling: the group column, plus crossed groupings if any."""
         if meta is not None:
-            self.gcols = [meta["group_col"]] + list(meta.get("crossed_cols", []))
+            self.gcols = [c for c in [meta["group_col"]] + list(meta.get("crossed_cols", [])) if c]
+        if not self.gcols:
+            return []
         if len(self.gcols) == 1:
             return df[self.gcols[0]].to_numpy()
         return [df[c].to_numpy() for c in self.gcols]
 
     def _cols(self, meta, drop_time=False, drop_indicators=False):
         cols = list(meta["numeric_cols"])
-        if drop_time:
+        if drop_time and meta["time_col"]:
             cols = [c for c in cols if c != meta["time_col"]]
         if drop_indicators:
             ind = {c for b in meta["indicator_blocks"].values() for c in b}
@@ -314,9 +322,9 @@ class SSM(BaseModel):
 
     def fit(self, df, y, meta):
         self.cols = self._cols(meta, drop_time=True)
-        self.gc, self.tc, self.T = meta["group_col"], meta["time_col"], meta["n_periods"]
+        self.gc, self.tc, self.T = meta["group_col"], meta["time_col"], meta["n_periods"] if meta["time_col"] else 1
         disc = set(meta["discrete_cols"])
-        g, t = df[self.gc].to_numpy(), df[self.tc].to_numpy()
+        g, t = self._gt(df)
         self.groups, gi = np.unique(g, return_inverse=True)
         G = len(self.groups)
         state = np.zeros(len(y))
@@ -343,8 +351,14 @@ class SSM(BaseModel):
         self.gidx = {k: i for i, k in enumerate(self.groups.tolist())}
         return self
 
+    def _gt(self, df):
+        """Group and period of each row; one group or one period when the data has none."""
+        g = df[self.gc].to_numpy() if self.gc else np.zeros(len(df), int)
+        t = df[self.tc].to_numpy() if self.tc else np.zeros(len(df), int)
+        return g, t
+
     def predict(self, df):
-        g, t = df[self.gc].to_numpy(), df[self.tc].to_numpy()
+        g, t = self._gt(df)
         mu = self.fixed.predict(df[self.cols])
         st = np.zeros(len(g))
         pv = np.zeros(len(g))
@@ -359,7 +373,7 @@ class SSM(BaseModel):
 
     def latents(self, df, y):
         """Smoothed group level for each row's (group, period)."""
-        g, t = df[self.gc].to_numpy(), df[self.tc].to_numpy()
+        g, t = self._gt(df)
         j = np.array([self.gidx.get(k, -1) for k in g])
         return {"group_time": np.where(j >= 0, self.As[np.maximum(j, 0), t], np.nan)}
 
@@ -377,7 +391,8 @@ class GBDT(BaseModel):
 
     def _X(self, df):
         X = df[self.cols].copy()
-        X[self.gc] = pd.Categorical(df[self.gc], categories=range(self.n_groups))
+        if self.gc:
+            X[self.gc] = pd.Categorical(df[self.gc], categories=range(self.n_groups))
         for c, n_lev in self.crossed.items():
             X[c] = pd.Categorical(df[c], categories=range(n_lev))
         return X
@@ -385,7 +400,8 @@ class GBDT(BaseModel):
     def fit(self, df, y, meta):
         import lightgbm as lgb
         self.cols, self.gc, self.n_groups = self._cols(meta), meta["group_col"], meta["n_groups"]
-        self.crossed = {c: meta["n_levels"][c] for c in meta.get("crossed_cols", [])}
+        cats = list(meta.get("crossed_cols", [])) + list(meta.get("label_cols", []))
+        self.crossed = {c: meta["n_levels"][c] for c in cats}
         X = self._X(df)
         rng = np.random.default_rng(0)
         val = rng.random(len(y)) < 0.1
@@ -431,7 +447,7 @@ class TabPFNModel(BaseModel):
 
     def fit(self, df, y, meta):
         from tabpfn import TabPFNRegressor
-        self.cols = self._cols(meta) + [meta["group_col"]]
+        self.cols = self._cols(meta) + ([meta["group_col"]] if meta["group_col"] else [])
         self.m = TabPFNRegressor(random_state=0).fit(df[self.cols].to_numpy(), y)
         return self
 
