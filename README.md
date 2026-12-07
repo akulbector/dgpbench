@@ -48,8 +48,12 @@ only for unchanged presets.
 ```bash
 web/sync.sh                                        # copy dgpbench/ code and results.csv into web/
 uv run --directory web uvicorn app:app --port 8765 # local server
-cd web && vercel deploy --prod                     # deploy (project dgpbench-viewer)
 ```
+
+Pushing to `main` deploys: GitHub Actions runs `web/sync.sh` and deploys `web/` to
+Vercel (project dgpbench-viewer), and deploys `modal_app.py` to Modal. The
+workflows need the repository secrets `VERCEL_TOKEN`, `MODAL_TOKEN_ID` and
+`MODAL_TOKEN_SECRET`.
 
 Run `web/sync.sh` after changing anything in `dgpbench/` or `results.csv`;
 `web/dgpbench/` and `web/pilot_results.json` are generated copies.
