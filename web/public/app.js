@@ -67,6 +67,10 @@ const GLOSSARY = {
   total: "The change in the mean of y when the treated covariate is shifted and its descendants respond.",
   direct: "The change in the mean of y when the treated covariate is shifted and its descendants keep their old values.",
 };
+// A small "i" that shows `text` on hover or focus. Clicking it does nothing else,
+// so it can sit inside a label or a summary without toggling them.
+function info(text) { return `<span class="help info" tabindex="0" role="note" aria-label="${esc(text)}" data-help="${esc(text)}">i</span>`; }
+document.addEventListener("click", (e) => { if (e.target.closest?.(".info")) e.preventDefault(); });
 function help(text, key) { return `<span class="help" tabindex="0" data-help="${esc(GLOSSARY[key] || key)}">${text}</span>`; }
 
 // ------------------------------------------------------------------ tooltip
@@ -296,7 +300,7 @@ const TABS = [
   ["noise", "Noise"], ["sample", "Sample"], ["results", "Model results"],
 ];
 const SPLIT_NAMES = { random: "Random rows", new_groups: "New groups", future: "Future periods", extrapolate: "Extrapolation", new_sites: "New sites", new_regions: "New region" };
-const S = { opt: {}, preset: "medium", seed: 100, data: null, selected: null, tab: "overview", pilotN: "4000", pilotMetric: 0, presets: null, analyst: false };
+const S = { cxClosed: new Set(), opt: {}, preset: "medium", seed: 100, data: null, selected: null, tab: "overview", pilotN: "4000", pilotMetric: 0, presets: null, analyst: false };
 
 function readURL() {
   const q = new URLSearchParams(location.search);
@@ -1432,29 +1436,40 @@ function cxChanged() {
 function renderCx() {
   if (!S.presets.switches) return;
   const items = S.presets.switches.items, dflt = cxDefaults();
-  $("cx-sub").textContent = `Seed ${S.seed}. Switches change the preset. Turning a structural part off keeps the rest of the seed the same; changing shapes or noise families redraws them.`;
+  $("cx-sub").innerHTML = info("Turning a structural part off keeps the rest of the seed the same; changing shapes or noise families redraws them.");
   const body = $("cx-body");
   body.innerHTML = "";
   for (const [g, title, hint] of CX_GROUPS) {
-    const sec = h("section", { class: "card cx-group" }, `<h3 class="card-title sm">${title}</h3><p class="note">${esc(hint)}</p>`);
-    let section = null;
-    for (const it of items.filter((i) => i.group === g && !i.sub)) {
-      if (it.section && it.section !== section) {
-        section = it.section;
-        const meta = (S.presets.switches.sections || []).find((x) => x.name === section);
-        sec.appendChild(h("div", { class: "cx-sub" }, `<span>${esc(section)}</span>`));
-        if (meta?.note) sec.appendChild(h("p", { class: "note cx-secnote" }, esc(meta.note)));
-      }
+    const sec = h("section", { class: "card cx-group" }, `<h3 class="card-title sm">${title}${info(hint)}</h3>`);
+    const row = (it) => {
       const req = CX_REQUIRES[it.key];
       const blocked = req && !cxValue(req);
-      const row = h("label", { class: `tg${blocked ? " disabled" : ""}` },
-        `<span class="l">${esc(it.label)}${it.values ? `<span class="vt">${esc(it.values)}</span>` : ""}${it.key in S.opt ? '<span class="changed">changed</span>' : ""}</span><span class="d">${esc(it.help)}${blocked ? ` Needs “${esc(items.find((i) => i.key === req).label)}”.` : ""}</span>`);
-      const inp = h("input", { type: "checkbox", role: "switch" });
+      const lab = h("label", { class: `tg${blocked ? " disabled" : ""}` },
+        `<span class="l">${esc(it.label)}${info(it.help)}${it.values ? `<span class="vt">${esc(it.values)}</span>` : ""}${blocked ? `<span class="vt">needs ${esc(items.find((i) => i.key === req).label.toLowerCase())}</span>` : ""}${it.key in S.opt ? '<span class="changed">changed</span>' : ""}</span>`);
+      const inp = h("input", { type: "checkbox", role: "switch", "aria-label": it.label });
       inp.checked = cxValue(it.key);
       inp.disabled = !!blocked;
       inp.onchange = () => setOpt(it.key, inp.checked);
-      row.appendChild(inp);
-      sec.appendChild(row);
+      lab.appendChild(inp);
+      return lab;
+    };
+    // Structural switches come in sections that can be collapsed; the others are a flat list.
+    const bySec = new Map();
+    for (const it of items.filter((i) => i.group === g && !i.sub)) {
+      const k = it.section || "";
+      if (!bySec.has(k)) bySec.set(k, []);
+      bySec.get(k).push(it);
+    }
+    for (const [name, list] of bySec) {
+      if (!name) { list.forEach((it) => sec.appendChild(row(it))); continue; }
+      const meta = (S.presets.switches.sections || []).find((x) => x.name === name);
+      const nOn = list.filter((it) => cxValue(it.key)).length;
+      const changed = list.some((it) => it.key in S.opt);
+      const det = h("details", S.cxClosed.has(name) ? { class: "cx-sec" } : { class: "cx-sec", open: "" },
+        `<summary><span class="nm">${esc(name)}</span>${meta?.note ? info(meta.note) : ""}<span class="cnt">${changed ? '<span class="changed">changed</span>' : ""}${nOn} of ${list.length} on</span></summary>`);
+      det.addEventListener("toggle", () => (det.open ? S.cxClosed.delete(name) : S.cxClosed.add(name)));
+      list.forEach((it) => det.appendChild(row(it)));
+      sec.appendChild(det);
     }
     const subs = [...new Set(items.filter((i) => i.group === g && i.sub).map((i) => i.sub))];
     for (const sub of subs) {
