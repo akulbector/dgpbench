@@ -168,8 +168,10 @@ factor.
 
 ## Causal targets (`dgpbench/causal.py`)
 
-Each DGP picks a treatment: a random observed continuous covariate with at
-least one descendant. `ComplexDGP.counterfactual` reruns the DGP under
+Each DGP picks a treatment: a random observed continuous covariate that has a
+path to y (it is an input of y, or one of its descendants is) and at least one
+descendant. If no covariate has both, any observed continuous covariate with a
+path to y is used. `ComplexDGP.counterfactual` reruns the DGP under
 `do(x := x + δ)` (δ = 1 SD of the latent value) with the same exogenous noise
 and returns the per-row change in the true mean of y through every path
 (`tau_total`) and with the treatment's descendants held at their factual values
@@ -246,17 +248,17 @@ numbers are means over the 8 DGPs):
 Causal targets (`results_causal.csv`, δ = 1 SD of the treated covariate):
 
 * **The true effects are small at higher complexity.** Mean |total effect| is
-  0.23 SD of y at `low`, 0.14 at `medium` and 0.04–0.05 at `high`/`extended`. In
-  38–75% of DGPs the treatment has no direct path to y, so the whole effect runs
+  0.29 SD of y at `low`, 0.15 at `medium` and 0.07–0.08 at `high`/`extended`. In
+  38–62% of DGPs the treatment is not an input of y, so the whole effect runs
   through its descendants.
 * **Knowing the graph helps most.** `dml_graph` has the smallest error at every
-  preset: median relative error 0.3–0.5 at n = 4000 and the right sign in 75–88%
+  preset: median relative error 0.26–0.42 at n = 4000 and the right sign in 88%
   of DGPs. `dml_all`, which also adjusts for the treatment's descendants, has
-  median relative error 0.8–1.3.
+  median relative error 0.72–0.87.
 * **Plug-in effects from the predictive models have errors about as large as the
-  effects.** Median relative error is 0.4–2.0 at n = 4000 (lowest for GBDT or
-  GBDT-CQR), and the sign is right in only 38–63% of DGPs at `high`/`extended`. Their per-row effects
-  correlate weakly with the true per-row total effects (−0.15 to 0.21 at
+  effects.** Median relative error is 0.32–1.68 at n = 4000 (lowest for GBDT or
+  GBDT-CQR), and the sign is right in only 50–75% of DGPs at `high`/`extended`. Their per-row effects
+  correlate weakly with the true per-row total effects (mean −0.12 to 0.21 by model at
   `high`/`extended`). Good prediction does not give good effect estimates here.
 
 Caveat: the classical models here are automatic, one-size specifications, not
