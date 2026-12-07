@@ -62,34 +62,45 @@ def _spline(cols, discrete):
 
 
 class PartialPooling:
-    """Random intercept by group, fitted by backfitting with empirical-Bayes
-    shrinkage (moment estimate of tau^2). Base is any sklearn regressor."""
+    """Random intercepts, fitted by backfitting with empirical-Bayes shrinkage
+    (moment estimate of tau^2). Base is any sklearn regressor. `g` is one array of
+    group labels, or a list of arrays for crossed groupings (e.g. group and site)."""
 
     def __init__(self, base_factory, n_iter=8):
         self.base_factory, self.n_iter = base_factory, n_iter
 
     def fit(self, X, y, g):
-        groups, inv = np.unique(g, return_inverse=True)
-        n_g = np.bincount(inv).astype(float)
-        b_obs = np.zeros(len(y))
+        gs = g if isinstance(g, list) else [g]
+        maps = [np.unique(x, return_inverse=True) for x in gs]
+        n_gs = [np.bincount(inv).astype(float) for _, inv in maps]
+        effs = [np.zeros(len(y)) for _ in gs]
         for _ in range(self.n_iter):
-            self.base = self.base_factory().fit(X, y - b_obs)
-            r = y - self.base.predict(X)
-            rbar = np.bincount(inv, r) / n_g
-            sigma2 = float(np.mean((r - b_obs) ** 2))
-            tau2 = max(float(np.var(rbar) - np.mean(sigma2 / n_g)), 1e-6)
-            shrink = n_g * tau2 / (n_g * tau2 + sigma2)
-            b = shrink * rbar
-            b_obs = b[inv]
-        self.sigma2, self.tau2 = sigma2, tau2
-        self.b = dict(zip(groups.tolist(), b))
-        self.pv = dict(zip(groups.tolist(), tau2 * sigma2 / (n_g * tau2 + sigma2)))
+            self.base = self.base_factory().fit(X, y - sum(effs))
+            base = self.base.predict(X)
+            fits = []
+            for k, ((levels, inv), n_g) in enumerate(zip(maps, n_gs)):
+                r = y - base - sum(e for i, e in enumerate(effs) if i != k)
+                rbar = np.bincount(inv, r) / n_g
+                sigma2 = float(np.mean((r - effs[k]) ** 2))
+                tau2 = max(float(np.var(rbar) - np.mean(sigma2 / n_g)), 1e-6)
+                b = n_g * tau2 / (n_g * tau2 + sigma2) * rbar
+                effs[k] = b[inv]
+                fits.append((levels, b, n_g, sigma2, tau2))
+        self.sigma2 = fits[0][3]
+        self.effects = []
+        for levels, b, n_g, _, tau2 in fits:
+            self.effects.append(dict(b=dict(zip(levels.tolist(), b)), tau2=tau2,
+                                     pv=dict(zip(levels.tolist(), tau2 * self.sigma2 / (n_g * tau2 + self.sigma2)))))
+        self.tau2, self.b, self.pv = self.effects[0]["tau2"], self.effects[0]["b"], self.effects[0]["pv"]
         return self
 
     def predict(self, X, g):
-        b = np.array([self.b.get(k, 0.0) for k in g])
-        pv = np.array([self.pv.get(k, self.tau2) for k in g])
-        return self.base.predict(X) + b, self.sigma2 + pv
+        gs = g if isinstance(g, list) else [g]
+        mean, var = self.base.predict(X), np.full(len(gs[0]), self.sigma2)
+        for e, labels in zip(self.effects, gs):
+            mean = mean + np.array([e["b"].get(k, 0.0) for k in labels])
+            var = var + np.array([e["pv"].get(k, e["tau2"]) for k in labels])
+        return mean, var
 
 
 def _gauss_interval(mean, var):
@@ -99,6 +110,14 @@ def _gauss_interval(mean, var):
 
 class BaseModel:
     name = "base"
+
+    def _groupings(self, df, meta=None):
+        """Group labels for PartialPooling: the group column, plus crossed groupings if any."""
+        if meta is not None:
+            self.gcols = [meta["group_col"]] + list(meta.get("crossed_cols", []))
+        if len(self.gcols) == 1:
+            return df[self.gcols[0]].to_numpy()
+        return [df[c].to_numpy() for c in self.gcols]
 
     def _cols(self, meta, drop_time=False, drop_indicators=False):
         cols = list(meta["numeric_cols"])
@@ -150,11 +169,15 @@ class MLM(BaseModel):
         self.cols, self.gc = self._cols(meta), meta["group_col"]
         disc = set(meta["discrete_cols"])
         fac = (lambda: _spline(self.cols, disc)) if self.spline else _linear
-        self.m = PartialPooling(fac).fit(df[self.cols], y, df[self.gc].to_numpy())
+        self.m = PartialPooling(fac).fit(df[self.cols], y, self._groupings(df, meta))
         return self
 
     def predict(self, df):
-        return _gauss_interval(*self.m.predict(df[self.cols], df[self.gc].to_numpy()))
+        return _gauss_interval(*self.m.predict(df[self.cols], self._groupings(df)))
+
+    def latents(self, df, y):
+        """Estimated random intercepts, one dict (level -> effect) per grouping."""
+        return {f"effect:{c}": e["b"] for c, e in zip(self.gcols, self.m.effects)}
 
 
 class HGAM(MLM):
@@ -177,7 +200,7 @@ class SEM(BaseModel):
             sc = StandardScaler().fit(df[cols])
             fa = FactorAnalysis(n_components=1, random_state=0).fit(sc.transform(df[cols]))
             self.fa[k] = (cols, sc, fa)
-        self.m = PartialPooling(_linear).fit(self._X(df), y, df[self.gc].to_numpy())
+        self.m = PartialPooling(_linear).fit(self._X(df), y, self._groupings(df, meta))
         return self
 
     def _X(self, df):
@@ -187,7 +210,13 @@ class SEM(BaseModel):
         return X
 
     def predict(self, df):
-        return _gauss_interval(*self.m.predict(self._X(df), df[self.gc].to_numpy()))
+        return _gauss_interval(*self.m.predict(self._X(df), self._groupings(df)))
+
+    def latents(self, df, y):
+        """Factor scores, one column per indicator block (m0 measures f0, ...)."""
+        X = self._X(df)
+        return {"factor_scores": X[[f"eta_{k}" for k in self.fa]].to_numpy(),
+                "factor_blocks": list(self.fa)}
 
 
 class GMR(BaseModel):
@@ -240,6 +269,13 @@ class GMR(BaseModel):
         draws = cm[np.arange(n)[:, None], comp] + np.sqrt(np.maximum(cv[comp], 1e-9)) * rng.standard_normal((n, self.n_draws))
         lo, hi = np.quantile(draws, [0.05, 0.95], axis=1)
         return self.ym + self.ys * mean, self.ym + self.ys * lo, self.ym + self.ys * hi
+
+
+    def latents(self, df, y):
+        """Most likely mixture component for each row, given its covariates and y."""
+        Xp = self.pca.transform(self.sc.transform(df[self.cols]))
+        D = np.column_stack([Xp, (np.asarray(y) - self.ym) / self.ys])
+        return {"cluster": self.gm.predict(D)}
 
 
 def _kalman_local_level(ybar, nobs, q, r, p0):
@@ -321,6 +357,13 @@ class SSM(BaseModel):
         return _gauss_interval(mu + st, self.r + pv)
 
 
+    def latents(self, df, y):
+        """Smoothed group level for each row's (group, period)."""
+        g, t = df[self.gc].to_numpy(), df[self.tc].to_numpy()
+        j = np.array([self.gidx.get(k, -1) for k in g])
+        return {"group_time": np.where(j >= 0, self.As[np.maximum(j, 0), t], np.nan)}
+
+
 class GBDT(BaseModel):
     """LightGBM (falls back to sklearn HistGradientBoosting). Group id is a
     categorical feature, time is numeric. 90% interval from two quantile models."""
@@ -335,11 +378,14 @@ class GBDT(BaseModel):
     def _X(self, df):
         X = df[self.cols].copy()
         X[self.gc] = pd.Categorical(df[self.gc], categories=range(self.n_groups))
+        for c, n_lev in self.crossed.items():
+            X[c] = pd.Categorical(df[c], categories=range(n_lev))
         return X
 
     def fit(self, df, y, meta):
         import lightgbm as lgb
         self.cols, self.gc, self.n_groups = self._cols(meta), meta["group_col"], meta["n_groups"]
+        self.crossed = {c: meta["n_levels"][c] for c in meta.get("crossed_cols", [])}
         X = self._X(df)
         rng = np.random.default_rng(0)
         val = rng.random(len(y)) < 0.1

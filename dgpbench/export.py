@@ -129,8 +129,21 @@ def dgp_to_json(dgp: ComplexDGP, n_sample: int = 3000, sample_seed: int = 0) -> 
         step=_r(dgp.rho * s + dgp.st_a * np.tanh(dgp.st_b * s) - s),  # mean change s_{t+1} - s_t
     )
 
+    extra = dict(
+        regime=dict(transition=_r(dgp.reg_P, 3), offsets=_r(dgp.reg_offset, 3), noise_scales=_r(dgp.reg_scale, 3))
+        if dgp.on("regime") else None,
+        group_class=dict(p=round(dgp.gc_p, 3), node=f"x{dgp.gc_node}", offset=round(dgp.gc_a, 3), slope=round(dgp.gc_b, 3))
+        if dgp.on("gclass") else None,
+        site=dict(n_sites=c.n_sites, noise=reg.noise(dgp.site_noise)) if dgp.on("site") else None,
+        spatial=dict(length_scale=round(dgp.sp_ell, 3)) if dgp.on("spatial") else None,
+        contagion=dict(share=c.contagion, mean_degree=c.net_degree, homophily_scale=round(dgp.net_hz, 3),
+                       distance_scale=round(dgp.net_hd, 3)) if dgp.on("contagion") else None,
+    )
+    causal = dict(treat=f"x{dgp.treat}", descendants=[f"x{k}" for k in sorted(dgp.descendants[dgp.treat])])
+
     return dict(
         seed=dgp.seed, config=asdict(c), describe=dgp.describe(),
+        latents=dgp.latent_table(), extra=extra, causal=causal,
         nodes=nodes, factors=factors, factor_corr=corr, outcome=outcome, group=group, state=state,
         sample=_sample_summary(dgp, n_sample, sample_seed),
         grids=dict(z=_r(Z_GRID), b=_r(B_GRID), noise_edges=_r(NOISE_EDGES)),

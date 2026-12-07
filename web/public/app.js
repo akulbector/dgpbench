@@ -55,6 +55,8 @@ const GLOSSARY = {
   new_groups: "25% of groups are held out entirely, so their group effects are never seen in training.",
   future: "The last 20% of periods are held out, so the model must forecast the state.",
   extrapolate: "Rows with the top 15% of the key covariate are held out, so the model must extrapolate.",
+  new_sites: "25% of sites are held out entirely, so their site effects are never seen in training.",
+  new_regions: "The quarter of groups nearest a random point is held out, so the model must predict a region it has not seen.",
 };
 function help(text, key) { return `<span class="help" tabindex="0" data-help="${esc(GLOSSARY[key] || key)}">${text}</span>`; }
 
@@ -284,7 +286,7 @@ const TABS = [
   ["overview", "Overview"], ["graph", "Graph"], ["outcome", "How y is made"], ["latent", "Hidden structure"],
   ["noise", "Noise"], ["sample", "Sample"], ["results", "Model results"],
 ];
-const SPLIT_NAMES = { random: "Random rows", new_groups: "New groups", future: "Future periods", extrapolate: "Extrapolation" };
+const SPLIT_NAMES = { random: "Random rows", new_groups: "New groups", future: "Future periods", extrapolate: "Extrapolation", new_sites: "New sites", new_regions: "New region" };
 const S = { opt: {}, preset: "medium", seed: 100, data: null, selected: null, tab: "overview", pilotN: "4000", pilotMetric: 0, presets: null, analyst: false };
 
 function readURL() {
