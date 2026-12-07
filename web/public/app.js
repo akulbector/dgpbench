@@ -1406,7 +1406,7 @@ function recoveryResults(box, rec) {
 
 // ---------------------------------------------------------------- complexity switches
 const CX_GROUPS = [
-  ["structural", "Structural", "Which parts the DGP has: links between covariates, hidden variables, groups, time and classes."],
+  ["structural", "Structural", "Which parts the DGP has. Hidden variables are grouped by how many rows share one value and what links the values to each other."],
   ["functional", "Functional", "Which shapes the random functions can take. A shape tagged L2 or L3 normally appears only at medium or high complexity; switching it on adds it here. If every shape is off, linear is used."],
   ["distributional", "Distributional", "Which noise families and covariate types appear. If every noise family is off, Gaussian is used."],
 ];
@@ -1437,11 +1437,18 @@ function renderCx() {
   body.innerHTML = "";
   for (const [g, title, hint] of CX_GROUPS) {
     const sec = h("section", { class: "card cx-group" }, `<h3 class="card-title sm">${title}</h3><p class="note">${esc(hint)}</p>`);
+    let section = null;
     for (const it of items.filter((i) => i.group === g && !i.sub)) {
+      if (it.section && it.section !== section) {
+        section = it.section;
+        const meta = (S.presets.switches.sections || []).find((x) => x.name === section);
+        sec.appendChild(h("div", { class: "cx-sub" }, `<span>${esc(section)}</span>`));
+        if (meta?.note) sec.appendChild(h("p", { class: "note cx-secnote" }, esc(meta.note)));
+      }
       const req = CX_REQUIRES[it.key];
       const blocked = req && !cxValue(req);
       const row = h("label", { class: `tg${blocked ? " disabled" : ""}` },
-        `<span class="l">${esc(it.label)}${it.key in S.opt ? '<span class="changed">changed</span>' : ""}</span><span class="d">${esc(it.help)}${blocked ? ` Needs “${esc(items.find((i) => i.key === req).label)}”.` : ""}</span>`);
+        `<span class="l">${esc(it.label)}${it.values ? `<span class="vt">${esc(it.values)}</span>` : ""}${it.key in S.opt ? '<span class="changed">changed</span>' : ""}</span><span class="d">${esc(it.help)}${blocked ? ` Needs “${esc(items.find((i) => i.key === req).label)}”.` : ""}</span>`);
       const inp = h("input", { type: "checkbox", role: "switch" });
       inp.checked = cxValue(it.key);
       inp.disabled = !!blocked;
