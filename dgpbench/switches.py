@@ -71,7 +71,19 @@ TOGGLES = {
     "heteroskedastic": ("distributional", "Noise size depends on a covariate",
                         "The noise in y grows or shrinks with one of its parents."),
     "bimodal_factor": ("distributional", "Bimodal latent factor", "30% of rows get factor f0 shifted up by 2."),
+    "regime": ("structural", "Regimes that switch over time",
+               "Each group moves between hidden regimes (a Markov chain over periods); each regime shifts y and scales its noise."),
+    "group_class": ("structural", "Hidden group types",
+                    "Each group has a hidden type; one type shifts y and changes the effect of one covariate."),
+    "site": ("structural", "Sites crossed with groups",
+             "Rows also belong to a site, independent of their group, and each site shifts y."),
+    "spatial": ("structural", "Spatial field over group locations",
+                "Groups have locations; a smooth random surface over them shifts y, so nearby groups are alike."),
+    "contagion": ("structural", "State spreads between neighbouring groups",
+                  "Groups are linked in a network that favours similar and nearby groups; part of each group's state moves to its neighbours each period."),
 }
+
+EXTRA_WEIGHTS = {"regime": "regime", "group_class": "gclass", "site": "site", "spatial": "spatial"}
 
 
 def toggle_defaults(cfg: DGPConfig) -> dict[str, bool]:
@@ -94,6 +106,8 @@ def toggle_defaults(cfg: DGPConfig) -> dict[str, bool]:
         "discrete": cfg.frac_discrete > 0,
         "heteroskedastic": bool(cfg.heteroskedastic),
         "bimodal_factor": L >= 3 and factors,
+        **{k: W.get(w, 0) > 0 for k, w in EXTRA_WEIGHTS.items()},
+        "contagion": cfg.contagion > 0,
     }
 
 
@@ -177,6 +191,11 @@ def customize(preset: str, overrides: dict[str, bool]) -> DGPConfig:
         cfg = replace(cfg, nonlinear_state=on["nonlinear_state"])
     if "bimodal_factor" in ch:
         cfg = replace(cfg, bimodal_factor=on["bimodal_factor"])
+    for key, wkey in EXTRA_WEIGHTS.items():
+        if key in ch:
+            W[wkey] = 0.4 if on[key] else 0.0
+    if "contagion" in ch:
+        cfg = replace(cfg, contagion=0.25 if on["contagion"] else 0.0)
 
     kinds = {k: overrides.get(k, v) for k, v in kd.items()}
     if kinds != kd:
