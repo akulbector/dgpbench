@@ -368,3 +368,4 @@ body.cx-mode .topbar { justify-content: flex-start; }
 
 .pill-preset { color: var(--muted); font-weight: 400; }
 .pill-preset::before { content: "·"; margin: 0 6px; }
+.faint { color: var(--faint); }

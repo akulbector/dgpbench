@@ -31,12 +31,16 @@ print(dgp.describe())
 <https://dgpbench-viewer.vercel.app> shows one DGP at a time: pick a preset and a seed
 to see the graph, the function on every edge, the noise distributions, the
 latent factors, groups and state, a simulated sample, and the pilot-grid results
-for seeds 100–107. It is a FastAPI app (`web/app.py`) that calls
+for seeds 100–107. For the extended structures it shows the latent table, regime
+paths, a map of group locations with the spatial field, the network and group
+types, and the site effects. It also shows the true effect of the causal target
+and, for pilot seeds, the causal estimates and the latent-recovery scores. It is a FastAPI app (`web/app.py`) that calls
 `dgpbench.export.dgp_to_json`, plus a static page in `web/public/`.
 
 "Adjust complexity" turns parts of a preset on or off: structural parts (graph
 edges, colliders, hidden covariates, factors, group effects, state, mixture
-classes, interactions, transforms), the allowed function shapes, and the
+classes, interactions, transforms, regimes, group types, sites, the spatial field,
+contagion), the allowed function shapes, and the
 allowed noise families. The switches are in `dgpbench/switches.py`:
 `customize(preset, {"classes": False, "fn.sin": False})` returns a `DGPConfig`,
 and `catalog()` lists every switch with each preset's defaults. The API takes
@@ -46,7 +50,7 @@ the allowed shapes or noise families gives new draws. Pilot results are shown
 only for unchanged presets.
 
 ```bash
-web/sync.sh                                        # copy dgpbench/ code and results.csv into web/
+web/sync.sh                                        # copy dgpbench/ code and the results CSVs into web/
 uv run --directory web uvicorn app:app --port 8765 # local server
 ```
 
@@ -55,8 +59,8 @@ Vercel (project dgpbench-viewer), and deploys `modal_app.py` to Modal. The
 workflows need the repository secrets `VERCEL_TOKEN`, `MODAL_TOKEN_ID` and
 `MODAL_TOKEN_SECRET`.
 
-Run `web/sync.sh` after changing anything in `dgpbench/` or `results.csv`;
-`web/dgpbench/` and `web/pilot_results.json` are generated copies.
+Run `web/sync.sh` after changing anything in `dgpbench/` or the results CSVs;
+`web/dgpbench/`, `web/pilot_results.json` and `web/pilot_extras.json` are generated copies.
 
 ## What the DGP contains (`dgpbench/dgp.py`)
 

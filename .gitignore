@@ -7,3 +7,4 @@ __pycache__/
 # copies made by web/sync.sh
 web/dgpbench/
 web/pilot_results.json
+web/pilot_extras.json

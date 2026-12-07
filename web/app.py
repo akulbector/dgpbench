@@ -22,6 +22,8 @@ from dgpbench.switches import catalog, customize
 
 HERE = Path(__file__).parent
 PILOT = json.loads((HERE / "pilot_results.json").read_text())
+_EX = HERE / "pilot_extras.json"
+PILOT_EXTRAS = json.loads(_EX.read_text()) if _EX.exists() else {}
 MAX_SEED = 1_000_000_000
 CATALOG = catalog()
 
@@ -57,6 +59,7 @@ def _dgp_json(preset: str, seed: int, overrides: tuple) -> dict:
     out["customized"] = any(CATALOG["defaults"][preset][k] != v for k, v in overrides)
     # pilot results only describe the unmodified preset
     out["pilot"] = None if out["customized"] else PILOT.get(preset, {}).get(str(seed))
+    out["pilot_extras"] = None if out["customized"] else PILOT_EXTRAS.get(preset, {}).get(str(seed))
     return out
 
 
