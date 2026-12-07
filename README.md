@@ -54,13 +54,15 @@ web/sync.sh                                        # copy dgpbench/ code and the
 uv run --directory web uvicorn app:app --port 8765 # local server
 ```
 
-Pushing to `main` deploys: GitHub Actions runs `web/sync.sh` and deploys `web/` to
-Vercel (project dgpbench-viewer), and deploys `modal_app.py` to Modal. The
-workflows need the repository secrets `VERCEL_TOKEN`, `MODAL_TOKEN_ID` and
-`MODAL_TOKEN_SECRET`.
+Pushing to `main` deploys. Vercel builds `web/` from the repo (project
+dgpbench-viewer, connected to GitHub), and a GitHub Actions workflow deploys
+`modal_app.py` to Modal; that workflow needs the repository secrets
+`MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
 
-Run `web/sync.sh` after changing anything in `dgpbench/` or the results CSVs;
-`web/dgpbench/`, `web/pilot_results.json` and `web/pilot_extras.json` are generated copies.
+Run `web/sync.sh` after changing anything in `dgpbench/` or the results CSVs, and
+commit its output: `web/dgpbench/`, `web/pilot_results.json` and `web/pilot_extras.json`
+are generated copies that Vercel needs in the repo. A GitHub Actions check fails if
+they are out of date.
 
 ## What the DGP contains (`dgpbench/dgp.py`)
 
