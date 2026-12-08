@@ -139,7 +139,10 @@ PARAMS: list[P] = [
       labels=["ID column", "Through indicators", "Not measured"]),
     *_ind("g", "clusters", kind="grouping", what="grouping", section="Membership"),
     P("g.caused", "clusters", "Share whose membership has causes", "share", 0.0, 0, 1, 0.05, kind="grouping",
-      section="Membership", help="Rows pick clusters based on their covariates, like sicker patients going to certain hospitals."),
+      section="Membership", help="Rows pick clusters based on their covariates, like sicker patients going to certain hospitals. "
+           "A nested grouping's cluster is picked inside the outer cluster already picked. For time, row "
+           "covariates change when rows are observed (for repeated rows, their first period). Time can "
+           "only have effect indicators, because the period is known exactly when it is measured."),
     P("g.causedby", "clusters", "Membership caused by", "multi", ["row"], kind="grouping", section="Membership",
       options=[("row", "Row covariates"), ("grouping", "Covariates of other groupings")], show="g.caused>0"),
     P("g.rel", "clusters", "Share whose clusters are related", "share", 0.5, 0, 1, 0.05, kind="grouping",

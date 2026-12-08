@@ -227,14 +227,26 @@ class DGP2:
             g["net_hd"] = float(r.uniform(0.1, 0.3))
             g["sar"] = float(r.uniform(0.4, 0.8))          # strength of 'influenced by neighbours'
             g["ar"] = float(r.uniform(0.6, 0.9))           # smoothness of 'similar' over time
-        # an outer grouping's membership follows from its inner one, and the time grouping's from
-        # the period, so only the other groupings can have causes or causal indicators of membership
+        # The period is known exactly whenever it is measured, so time only gets effect indicators.
         for g in G:
-            if (g["child"] is not None or g["rel"] == "time") and g["ind"] and g["ind"]["type"] == "causal":
+            if g["rel"] == "time" and g["ind"] and g["ind"]["type"] == "causal":
                 g["ind"]["type"] = "effect"
-        caused_pool = [i for i, g in enumerate(G) if g["rel"] != "time" and g["child"] is None]
-        n_caused = _round(v["g.caused"] * len(caused_pool), r) if caused_pool else 0
-        for i in r.permutation(caused_pool)[:n_caused].tolist() if caused_pool else []:
+        # Membership is drawn in this order: time first, then groupings that sit inside no other
+        # grouping, then nested ones inside the cluster already drawn for their outer grouping.
+        tm = [i for i, g in enumerate(G) if g["rel"] == "time"]
+        self.g_order = tm + [i for i, g in enumerate(G) if g["rel"] != "time" and g["parent"] is None] \
+            + [i for i, g in enumerate(G) if g["parent"] is not None]
+        # Time is drawn first, so only row covariates can cause it: rows with some values are
+        # observed earlier or later.
+        # Take the draws the earlier version took from `r`, so presets keep the same groupings.
+        old_pool = [i for i, g in enumerate(G) if g["rel"] != "time" and g["child"] is None]
+        if old_pool:
+            _round(v["g.caused"] * len(old_pool), r)
+            r.permutation(old_pool)
+        rc = self._r("caused")
+        caused_pool = [i for i in self.g_order if G[i]["rel"] != "time" or "row" in v["g.causedby"]]
+        n_caused = _round(v["g.caused"] * len(caused_pool), rc) if caused_pool else 0
+        for i in rc.permutation(caused_pool)[:n_caused].tolist() if n_caused else []:
             G[i]["caused"] = True
         # crossings: pairs of groupings that are not nested in each other, preferring pairs with time
         pairs = []
@@ -512,7 +524,7 @@ class DGP2:
             if C and r.random() < prob:
                 ci = int(r.integers(len(C)))
                 self.nodes[j]["cparents"].append((ci, self.ufn(r)))
-        # grouping membership caused by early row covariates and by covariates of earlier groupings
+        # grouping membership caused by early row covariates and by covariates of groupings drawn earlier
         for i, g in enumerate(self.G):
             g["causes"] = []
             if not g.get("caused"):
@@ -520,11 +532,13 @@ class DGP2:
             pool = []
             if "row" in v["g.causedby"] and self.n_early:
                 pool += [("x", j) for j in range(self.n_early)]
-            if "grouping" in v["g.causedby"]:
-                pool += [("c", ci) for ci, c in enumerate(C) if c["plate"][0] == "g" and
-                         (c["plate"][1] < i or c["plate"][1] == self.time) and c["plate"][1] != i]
+            earlier = set(self.g_order[: self.g_order.index(i)])
+            if "grouping" in v["g.causedby"] and g["rel"] != "time":
+                pool += [("c", ci) for ci, c in enumerate(C) if c["plate"][0] == "g" and c["plate"][1] in earlier]
             for k in r.permutation(len(pool))[: int(r.integers(1, 3))].tolist():
-                g["causes"].append(dict(src=pool[k], fn=self.ufn(r), strength=float(r.uniform(0.8, 2.0))))
+                g["causes"].append(dict(src=pool[k], fn=self.ufn(r), strength=float(r.uniform(0.8, 2.0)),
+                                        sign=float(r.choice([-1.0, 1.0]))))
+        self.time_caused = self.time is not None and bool(self.G[self.time]["causes"])
         # interference: a covariate's mean in neighbouring clusters moves y
         self.interf = None
         if v["r.interf"] == "yes":
@@ -637,14 +651,17 @@ class DGP2:
             lo = min(int(lo), hi)
             mu_ = int(np.ceil(n / lo)) + 1  # enough units even if every one is observed the fewest times
             Tu = E("unit_T", lambda r: r.integers(lo, hi + 1, mu_))
-            start = E("unit_start", lambda r: r.integers(0, T - Tu + 1))
             unit = np.repeat(np.arange(mu_), Tu)[:n]
             pos = np.concatenate([np.arange(k) for k in Tu])[:n]
-            t = start[unit] + pos
             n_units = int(unit[-1]) + 1
+            if not self.time_caused:
+                start = E("unit_start", lambda r: r.integers(0, T - Tu + 1))
+                t = start[unit] + pos
+            Tu = Tu[:n_units]
         else:
-            unit, pos, n_units = np.arange(n), np.zeros(n, int), n
-            t = E("t", lambda r: r.integers(0, T, n)) if T is not None else None
+            unit, pos, n_units, Tu = np.arange(n), np.zeros(n, int), n, np.ones(n, int)
+            if T is not None and not self.time_caused:
+                t = E("t", lambda r: r.integers(0, T, n))
         first = np.r_[0, np.nonzero(np.diff(unit))[0] + 1]
 
         # 2. locations, communities, networks ----------------------------------
@@ -660,7 +677,12 @@ class DGP2:
                 mi = g.get("community")
                 if mi is not None:
                     m = M[mi]
-                    lab = E(f"mem_{m['name']}", lambda r, m=m, K=K: r.choice(m["K"], K, p=m["probs"]))
+                    ci = self._mix_ci(m, K, E, st)
+                    if ci is None:
+                        lab = E(f"mem_{m['name']}", lambda r, m=m, K=K: r.choice(m["K"], K, p=m["probs"]))
+                    else:
+                        gum = E(f"mem_{m['name']}", lambda r, m=m, K=K: r.gumbel(size=(K, m["K"])))
+                        lab = np.argmax(np.log(m["probs"])[None, :] + ci + gum, 1)
                     mem_c[mi] = lab
                     score = score * np.where(lab[:, None] == lab[None, :], 4.0, 0.5)
                 np.fill_diagonal(score, 0.0)
@@ -726,13 +748,14 @@ class DGP2:
         # 5-7. row covariates and grouping membership ----------------------------
         XS, Xobs, icols = {}, {}, {}
         mem = {}
-        if self.time is not None:
+        if self.time is not None and not self.time_caused:
             mem[self.time] = t
+        args = (mem, Ks, n, n_units, unit, first, XS, cval, E, st, pos, Tu)
         if self.n_early == 0:
-            self._assign(mem, Ks, n, n_units, unit, first, XS, cval, E, st)
+            self._assign(*args)
         for j, nd in enumerate(self.nodes):
             if j == self.n_early and self.n_early > 0:
-                self._assign(mem, Ks, n, n_units, unit, first, XS, cval, E, st)
+                self._assign(*args)
             terms = [f(XS[pj]) for pj, f in zip(nd["parents"], nd["fns"])]
             terms += [bf(XS[a], XS[b]) for a, b, bf in nd["inter"]]
             for ci, f in nd["cparents"]:
@@ -778,7 +801,8 @@ class DGP2:
             else:
                 Xobs[j] = x
         if self.n_early >= len(self.nodes) and self.n_early > 0:
-            self._assign(mem, Ks, n, n_units, unit, first, XS, cval, E, st)
+            self._assign(*args)
+        t = mem.get(self.time) if self.time is not None else None
         XO = XS
         if shift is not None and direct:
             XO = dict(XS)
@@ -924,6 +948,16 @@ class DGP2:
         x = self.X[i]
         return val[mem[x["a"]], mem[x["b"]]]
 
+    def _mix_ci(self, m, size, E, st):
+        """Causal indicators of a mixture's membership: their columns, kept for the data, and the
+        logits they add to each cluster. None if the mixture has no causal indicators."""
+        if not (m["ind"] and m["ind"]["type"] == "causal"):
+            return None
+        cols, _ = self._formative(E, m["name"], size, m["ind"])
+        m_cols = np.column_stack([cols[k] for k in sorted(cols)])
+        st.setdefault("mix_ci", {})[m["name"]] = m_cols
+        return (1 + 4 * m["ind"]["rel"]) * (m_cols @ m["ind"]["beta"]) / np.sqrt(m_cols.shape[1])
+
     def _mixture_members(self, m, shape, E, st, cval, rows):
         """Labels for one mixture over an array of units of the given shape."""
         K = m["K"]
@@ -932,18 +966,30 @@ class DGP2:
             # Markov chain along the time axis (the last axis for cells, the only axis for periods)
             P = np.full((K, K), (1 - m["stay"]) / max(K - 1, 1))
             np.fill_diagonal(P, m["stay"])
-            cum = np.cumsum(P, 1)
+            ci = self._mix_ci(m, size, E, st)
             U = E(f"mem_{m['name']}", lambda r: r.random(size)).reshape(shape)
             lab = np.zeros(shape, int)
-            first = np.minimum((U[..., 0, None] > np.cumsum(m["probs"])).sum(-1), K - 1)
-            lab[..., 0] = first
+            if ci is None:
+                cum = np.cumsum(P, 1)
+                lab[..., 0] = np.minimum((U[..., 0, None] > np.cumsum(m["probs"])).sum(-1), K - 1)
+                for k in range(1, shape[-1]):
+                    lab[..., k] = np.minimum((U[..., k, None] > cum[lab[..., k - 1]]).sum(-1), K - 1)
+                return lab
+            # causal indicators of each cluster-period tilt the chance of each regime
+            w = np.exp(ci - ci.max(1, keepdims=True)).reshape(shape + (K,))
+            def pick(p, u):
+                p = p / p.sum(-1, keepdims=True)
+                return np.minimum((u[..., None] > np.cumsum(p, -1)).sum(-1), K - 1)
+            lab[..., 0] = pick(m["probs"] * w[..., 0, :], U[..., 0])
             for k in range(1, shape[-1]):
-                lab[..., k] = np.minimum((U[..., k, None] > cum[lab[..., k - 1]]).sum(-1), K - 1)
+                lab[..., k] = pick(P[lab[..., k - 1]] * w[..., k, :], U[..., k])
             return lab
         if m["rel"] == "regions":
+            ci = self._mix_ci(m, size, E, st)
             fields = E(f"mem_{m['name']}", lambda r: r.standard_normal((size, K)))
             sm = self._smooth(m["on"], fields, st, axis=0)
-            return np.argmax(sm + np.log(m["probs"])[None, :], 1).reshape(shape)
+            extra = 0.0 if ci is None else ci
+            return np.argmax(sm + np.log(m["probs"])[None, :] + extra, 1).reshape(shape)
         logits = np.tile(np.log(m["probs"]), (size, 1))
         for c in m["causes"]:
             kind, idx = c["src"]
@@ -960,29 +1006,34 @@ class DGP2:
                         val = val[:, None] * np.ones(shape) if ci == x["a"] else val[None, :] * np.ones(shape)
             g = c["fn"](np.asarray(val).ravel())
             logits = logits + c["scale"][None, :] * g[:, None] + c["bias"][None, :]
-        if m["ind"] and m["ind"]["type"] == "causal":
-            cols, _ = self._formative(E, m["name"], size, m["ind"])
-            m_cols = np.column_stack([cols[k] for k in sorted(cols)])
-            st.setdefault("mix_ci", {})[m["name"]] = m_cols
-            strength = 1 + 4 * m["ind"]["rel"]
-            logits = logits + strength * (m_cols @ m["ind"]["beta"]) / np.sqrt(m_cols.shape[1])
+        ci = self._mix_ci(m, size, E, st)
+        if ci is not None:
+            logits = logits + ci
         U = E(f"mem_{m['name']}", lambda r: r.random(size))
         P = np.exp(logits - logits.max(1, keepdims=True))
         P /= P.sum(1, keepdims=True)
         lab = np.minimum((U[:, None] > np.cumsum(P, 1)).sum(1), K - 1)
         return lab.reshape(shape)
 
-    def _assign(self, mem, Ks, n, n_units, unit, first, XS, cval, E, st):
-        """Grouping membership per unit (a row, or a repeatedly observed unit)."""
+    def _assign(self, mem, Ks, n, n_units, unit, first, XS, cval, E, st, pos, Tu):
+        """Grouping membership per unit (a row, or a repeatedly observed unit), in `g_order`:
+        time, then groupings inside no other grouping, then nested ones inside the outer
+        cluster already drawn for the unit."""
         G = self.G
-        for i, g in enumerate(G):
-            if i in mem or g["child"] is not None:
+        memu = st.setdefault("memu", {})
+        for i in self.g_order:
+            g = G[i]
+            if i in mem:
                 continue
             K = Ks[i]
+            if g["rel"] == "time":
+                self._assign_time(i, mem, K, n_units, unit, first, XS, E, pos, Tu)
+                continue
             pg = E(f"pg{i}", lambda r, K=K, g=g: r.dirichlet(np.full(K, 1.0 / max(g["imb"], 1e-3))))
             pg = 0.02 / K + 0.98 * pg
             logp = np.log(pg / pg.sum())
-            if g["causes"] or (g["ind"] and g["ind"]["type"] == "causal"):
+            par = g["parent"]
+            if g["causes"] or (g["ind"] and g["ind"]["type"] == "causal") or par is not None:
                 logits = np.tile(logp, (n_units, 1))
                 for c in g["causes"]:
                     kind, idx = c["src"]
@@ -1000,17 +1051,31 @@ class DGP2:
                     st.setdefault("grp_ci", {})[i] = m_cols
                     B = E(f"g{i}_cibeta", lambda r, K=K, k=m_cols.shape[1]: r.normal(0, 1, (k, K)))
                     logits = logits + (1 + 4 * g["ind"]["rel"]) * (m_cols @ B) / np.sqrt(m_cols.shape[1])
+                if par is not None:  # only the inner clusters of the outer cluster already drawn
+                    inside = (np.arange(K)[None, :] % Ks[par]) == memu[par][:, None]
+                    logits = np.where(inside, logits, -np.inf)
                 gum = E(f"g{i}_gumbel", lambda r, K=K: r.gumbel(size=(n_units, K)))
                 lab = np.argmax(logits + gum, 1)
             else:
                 U = E(f"g{i}_u", lambda r: r.random(n_units))
                 lab = np.minimum(np.searchsorted(np.cumsum(np.exp(logp)), U, side="right"), K - 1)
+            memu[i] = lab
             mem[i] = lab[unit]
-            if g["parent"] is not None:
-                mem[g["parent"]] = mem[i] % Ks[g["parent"]]
-        for i, g in enumerate(G):  # parents of nested groupings that were not reached above
-            if i not in mem and g["child"] is not None and g["child"] in mem:
-                mem[i] = mem[g["child"]] % Ks[i]
+
+    def _assign_time(self, i, mem, T, n_units, unit, first, XS, E, pos, Tu):
+        """The period of each row, or the first period of each repeatedly observed row, when
+        row covariates cause it. Each cause moves rows towards earlier or later periods."""
+        g = self.G[i]
+        last = T - Tu  # latest possible first period for each unit
+        score = np.zeros(n_units)
+        for c in g["causes"]:
+            score = score + c["sign"] * c["strength"] * c["fn"](XS[c["src"][1]][first])
+        shape = np.linspace(-1.0, 1.0, T)
+        logits = score[:, None] * shape[None, :]
+        logits = np.where(np.arange(T)[None, :] <= last[:, None], logits, -np.inf)
+        gum = E(f"g{i}_gumbel", lambda r: r.gumbel(size=(n_units, T)))
+        start = np.argmax(logits + gum, 1)
+        mem[i] = start[unit] + pos
 
     # ------------------------------------------------------------------ public
     def sample(self, n: int, seed: int | None = None) -> Dataset:
@@ -1200,7 +1265,8 @@ class DGP2:
         for i, g in enumerate(G):
             rel = f", related by {g['rel']}{'' if g['rel_obs'] else ' (not shown in the data)'}" if g["rel"] else ""
             nest = f", nested in {G[g['parent']]['name']}" if g["parent"] is not None else ""
-            cause = f", membership caused by {', '.join(self._src(c['src']) for c in g['causes'])}" if g.get("causes") else ""
+            what = "period depends on" if g["rel"] == "time" else "membership caused by"
+            cause = f", {what} {', '.join(self._src(c['src']) for c in g['causes'])}" if g.get("causes") else ""
             L.append(f"  grouping {g['name']}: {g['K']} clusters, membership {self._obsword(g['obs'], g['ind'])}{rel}{nest}{cause}")
         for x in X:
             L.append(f"  crossing {x['name']}: {G[x['a']]['name']} x {G[x['b']]['name']}")

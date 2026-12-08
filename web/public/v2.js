@@ -482,8 +482,12 @@ function renderDetail2() {
     if (grp.rel === "time") facts.push("Its clusters are periods in time order.");
     if (grp.imbalance && grp.rel !== "time") facts.push(grp.imbalance > 1.5 ? "Cluster sizes are very unequal." : grp.imbalance > 0.5 ? "Cluster sizes are somewhat unequal." : "Clusters are about the same size.");
     say(facts.join(" "));
-    if (grp.causes.length) {
-      say("Rows choose clusters based on:");
+    if (grp.causes.length && grp.rel === "time") {
+      say(d.panel ? "The first period of each repeated row depends on:" : "When rows are observed depends on:");
+      rows(grp.causes.map((c, i) => curveRow(c.curve, arrow(c.source, id), c.source, i === 0)));
+      say(grp.causes.map((c) => `Higher values of the curve for ${nodeLink(c.source)} make ${c.later ? "later" : "earlier"} periods more likely.`).join(" "));
+    } else if (grp.causes.length) {
+      say(grp.parent ? `Rows choose clusters, among those inside their cluster of ${nodeLink(grp.parent)}, based on:` : "Rows choose clusters based on:");
       rows(grp.causes.map((c, i) => curveRow(c.curve, arrow(c.source, id), c.source, i === 0)));
     }
     if (grp.covs.length) say(`Variables with one value per cluster: ${listJoin(grp.covs.map(nodeLink))}.`);

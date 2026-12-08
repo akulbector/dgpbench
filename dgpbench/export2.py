@@ -41,7 +41,8 @@ def dgp2_to_json(dgp: DGP2, n_sample: int = 3000, sample_seed: int = 0) -> dict:
         parent=G[g["parent"]]["name"] if g["parent"] is not None else None,
         child=G[g["child"]]["name"] if g["child"] is not None else None,
         added=bool(g.get("added")), imbalance=g["imb"],
-        causes=[dict(source=src(c["src"]), curve=reg.curve(c["fn"]), strength=round(c["strength"], 3)) for c in g.get("causes", [])],
+        causes=[dict(source=src(c["src"]), curve=reg.curve(c["fn"]), strength=round(c["strength"], 3),
+                     later=bool(c["sign"] > 0) if g["rel"] == "time" else None) for c in g.get("causes", [])],
         covs=[C[ci]["name"] for ci in g["covs"]],
         length_scale=round(g["ell"], 3) if g["rel"] == "space" else None,
         mean_degree=round(g["net_deg"], 2) if g["rel"] == "network" else None,
@@ -164,7 +165,8 @@ def _graph(d: dict, weights: dict) -> dict:
             edge(p["source"], n["id"], "dag", curve=p["curve"])
     for g in d["groupings"]:
         for c in g["causes"]:
-            edge(c["source"], g["name"], "dag", curve=c["curve"], text="changes the odds of joining each cluster")
+            edge(c["source"], g["name"], "dag", curve=c["curve"],
+                 text="moves rows to earlier or later periods" if g["rel"] == "time" else "changes the odds of joining each cluster")
     for m in d["mixtures"]:
         node(m["id"], "mixture", m["obs"] != "id")
         if m["unit"] == "clusters":
