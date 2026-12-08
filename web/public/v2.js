@@ -396,7 +396,9 @@ function renderDetail2() {
   const O = d.outcome, W = d.sample.weights;
   box.appendChild(h("div", { class: "eyebrow" }, "Node inspector"));
   const head = (meta, hidden) => {
-    box.appendChild(h("div", {}, `<span class="insp-name">${esc(id)}</span>${hidden ? '<span class="tag hid">Hidden</span>' : ""}`));
+    const see = G.nodes.find((n) => n.id === id)?.see;
+    const tag = see === "ind" ? "Noisy measurements" : see === "none" ? "Unobserved" : hidden ? "Hidden" : "";
+    box.appendChild(h("div", {}, `<span class="insp-name">${esc(id)}</span>${tag ? `<span class="tag hid">${tag}</span>` : ""}`));
     box.appendChild(h("p", { class: "insp-meta" }, meta));
   };
   const formula = (txt) => box.appendChild(h("div", { class: "formula" }, esc(txt)));

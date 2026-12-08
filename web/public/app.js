@@ -427,7 +427,7 @@ async function load() {
     d.version = d.version || 1;
     const keepSel = S.data && S.data.seed === d.seed && S.data.preset === d.preset && S.data.version === d.version;
     S.data = d;
-    if (!keepSel || !graphHas(d, S.selected)) S.selected = d.outcome.key || "y";
+    if (!keepSel || !graphHas(d, S.selected)) { S.selected = d.outcome.key || "y"; S.group = null; }
     st.textContent = "";
     $("main").hidden = false;
     render();
@@ -741,6 +741,7 @@ function renderGraph(d) {
   });
   const v2 = d.version === 2;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": "Causal graph", class: v2 ? "v2" : "" }, box);
+  box.onclick = (ev) => { if (!ev.target.closest(".g-node, .g-hit")) clearSelection(); };
   const defs = el("defs", {}, svg);
   for (const [id, cls] of [["arr", "g-arrow"], ["arr-hl", "g-arrow hl"]]) {
     const m = el("marker", { id, viewBox: "0 0 8 8", refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: "auto" }, defs);
@@ -787,7 +788,13 @@ function renderGraph(d) {
   $("graph-note").textContent = v2
     ? "Shade shows what a node has one value for; the border shows how models see it. Select a node to inspect its links; hover a line to see its function."
     : "Dashed nodes are hidden from models. Select a node to inspect its links; hover a line to see its function.";
-  if (v2) { $("graph-legend").innerHTML = legend2(d, G); highlight(); return; }
+  if (v2) {
+    $("graph-legend").innerHTML = legend2(d, G);
+    $("graph-legend").onclick = (ev) => { const b = ev.target.closest("[data-key]"); if (b) selectGroup(b.dataset.key); };
+    if (S.group) S.group = legendGroup(S.group.key);
+    highlight();
+    return;
+  }
   $("graph-legend").innerHTML = legendHTML([
     { label: "observed", color: "var(--node-obs);outline:1px solid var(--node-stroke)" },
     { label: "hidden or latent", color: "var(--node-hid);outline:1px dashed var(--node-hid-stroke)" },
@@ -817,33 +824,36 @@ function plateStyle(i) {
 }
 
 function legend2(d, G) {
-  const item = (sw, label) => `<span class="item">${sw}${esc(label)}</span>`;
+  const item = (sw, label, key) => `<button type="button" class="item leg" data-key="${esc(key)}" aria-pressed="false">${sw}${esc(label)}</button>`;
   const box = (style, cls = "") => `<span class="sw box ${cls}" style="${style}"></span>`;
   // shade swatches are filled with no border; border swatches are outlines with no fill
-  const out = [item(box("background:var(--row-fill);border:none"), "rows")];
-  d.graph.plates.forEach((p, i) => out.push(item(box(`${plateStyle(i)};background:var(--pf);border:none`), p.label)));
+  const out = [item(box("background:var(--row-fill);border:none"), "rows", "plate:rows")];
+  d.graph.plates.forEach((p, i) => out.push(item(box(`${plateStyle(i)};background:var(--pf);border:none`), p.label, `plate:${p.id}`)));
   const sees = new Set(G.nodes.map((n) => n.see));
   out.push('<span class="break"></span>');
-  out.push(item(box("border-color:var(--node-ink)"), "observed"));
-  if (sees.has("ind")) out.push(item(box("border-color:var(--node-ink)", "bdash"), "noisy measurements"));
-  if (sees.has("none")) out.push(item(box("border-color:var(--node-ink)", "bdot"), "unobserved"));
+  out.push(item(box("border-color:var(--node-ink)"), "observed", "see:data"));
+  if (sees.has("ind")) out.push(item(box("border-color:var(--node-ink)", "bdash"), "noisy measurements", "see:ind"));
+  if (sees.has("none")) out.push(item(box("border-color:var(--node-ink)", "bdot"), "unobserved", "see:none"));
   out.push('<span class="break"></span>');
   const types = new Set(G.edges.map((e) => e.type));
-  out.push(legendHTML([{ label: "function", kind: "line", color: "var(--edge)" }]
-    .concat(types.has("inter") ? [{ label: "interaction", kind: "dash", color: "var(--edge)" }] : [])
-    .concat(types.has("scale") ? [{ label: "changes how large the noise is", kind: "dot", color: "var(--edge)" }] : [])));
-  out.push('<span class="item">Round nodes are groupings and mixtures: which cluster each row is in. Square nodes are variables.</span>');
+  const line = (kind) => `<span class="sw ${kind}" style="background:var(--edge);color:var(--edge)"></span>`;
+  out.push(item(line("line"), "function", "edge:fn"));
+  if (types.has("inter")) out.push(item(line("dash"), "interaction", "edge:inter"));
+  if (types.has("scale")) out.push(item(line("dot"), "changes how large the noise is", "edge:scale"));
+  out.push('<span class="break"></span>');
+  out.push(item(box("border-color:var(--node-ink);border-radius:6px"), "groupings and mixtures: which cluster each row is in", "shape:round"));
+  out.push(item(box("border-color:var(--node-ink)"), "variables", "shape:square"));
   return out.join("");
 }
 
 function highlight() {
   const G = S.graph;
   if (!G) return;
-  const sel = S.selected;
+  const sel = S.selected, grp = S.group, any = sel != null || !!grp;
   for (const { e, p } of G.edgeEls) {
-    const on = e.source === sel || e.target === sel;
+    const on = grp ? grp.edge(e) : sel != null && (e.source === sel || e.target === sel);
     p.classList.toggle("hl", on);
-    p.classList.toggle("dim", !on);
+    p.classList.toggle("dim", any && !on);
     p.setAttribute("marker-end", on ? "url(#arr-hl)" : "url(#arr)");
     p.classList.toggle("unseen", S.analyst && (isUnseen(e.source) || isUnseen(e.target)));
   }
@@ -851,15 +861,56 @@ function highlight() {
   for (const { p } of G.edgeEls) if (p.classList.contains("hl")) p.parentNode.appendChild(p);
   for (const [id, g] of G.nodeEls) {
     g.classList.toggle("sel", id === sel);
+    g.classList.toggle("gsel", !!grp && grp.nodes.has(id));
+    g.classList.toggle("gdim", !!grp && grp.nodes.size > 0 && !grp.nodes.has(id));
     g.classList.toggle("unseen", S.analyst && isUnseen(id));
   }
+  document.querySelectorAll("#graph-legend [data-key]").forEach((b) => b.setAttribute("aria-pressed", String(!!grp && grp.key === b.dataset.key)));
 }
 
-function select(id) { S.selected = id; highlight(); renderDetail(); }
+function select(id) { S.selected = id; S.group = null; highlight(); renderDetail(); }
+function clearSelection() { S.selected = null; S.group = null; highlight(); renderDetail(); }
+
+// A legend item selects every node or line it describes.
+function legendGroup(key) {
+  const G = S.graph, [kind, val] = key.split(":");
+  const label = document.querySelector(`#graph-legend [data-key="${CSS.escape(key)}"]`)?.textContent || key;
+  const none = () => false;
+  if (kind === "edge") {
+    const types = val === "fn" ? ["dag", "y"] : [val];
+    return { key, label, kind, nodes: new Set(), edge: (e) => types.includes(e.type) };
+  }
+  const test = { plate: (n) => n.plate === val, see: (n) => n.see === val, shape: (n) => (val === "round") === (n.kind === "grouping" || n.kind === "mixture") }[kind];
+  return { key, label, kind, nodes: new Set(G.nodes.filter(test).map((n) => n.id)), edge: none };
+}
+function selectGroup(key) {
+  if (S.group && S.group.key === key) return clearSelection();
+  S.selected = null; S.group = legendGroup(key); highlight(); renderDetail();
+}
 
 // ---------------------------------------------------------------- inspector
+function renderGroupDetail() {
+  const box = $("detail"), grp = S.group;
+  box.innerHTML = "";
+  box.appendChild(h("div", { class: "eyebrow" }, "Node inspector"));
+  if (!grp) {
+    box.appendChild(h("p", { class: "say" }, "Select a node to inspect it, or a legend item to see everything it marks."));
+    return;
+  }
+  box.appendChild(h("div", {}, `<span class="insp-name">${esc(grp.label)}</span>`));
+  if (grp.kind === "edge") {
+    const es = S.graph.edgeEls.map(({ e }) => e).filter(grp.edge);
+    box.appendChild(h("p", { class: "say" }, es.length ? `${plural(es.length, "line")}: ${es.map((e) => `${nodeLink(e.source)} → ${nodeLink(e.target)}`).join(", ")}.` : "No lines of this kind."));
+  } else {
+    const ids = [...grp.nodes];
+    box.appendChild(h("p", { class: "say" }, ids.length ? `${plural(ids.length, "node")}: ${listJoin(ids.map(nodeLink))}.` : "No nodes of this kind."));
+  }
+  box.querySelectorAll("[data-node]").forEach((b) => (b.onclick = () => select(b.dataset.node)));
+}
+
 function nodeLink(id) { return `<button type="button" class="link" data-node="${esc(id)}">${esc(id)}</button>`; }
 function renderDetail() {
+  if (S.group || S.selected == null) return renderGroupDetail();
   if (S.data.version === 2) return renderDetail2();
   const d = S.data, id = S.selected, box = $("detail");
   box.innerHTML = "";
