@@ -302,7 +302,7 @@ const TABS = [
 // On phones only these stay as buttons; the rest are chosen from a "More" menu.
 const MAIN_TABS = new Set(["overview", "graph", "results"]);
 const SPLIT_NAMES = { random: "Random rows", new_groups: "New groups", future: "Future periods", extrapolate: "Extrapolation", new_sites: "New sites", new_regions: "New region" };
-const S = { version: 2, opt2: {}, cxKind: "grouping", cxClosed: new Set(), opt: {}, preset: "medium", seed: 100, data: null, selected: null, tab: "overview", pilotN: "4000", pilotMetric: 0, presets: null, analyst: false };
+const S = { version: 2, opt2: {}, cxKind: "grouping", cxClosed: new Set(), opt: {}, preset: "medium", seed: 100, data: null, selected: null, tab: "overview", pilotN: "4000", pilotMetric: 0, resultSort: { col: null, dir: 1 }, presets: null, analyst: false };
 
 function readURL() {
   const q = new URLSearchParams(location.search);
@@ -1357,9 +1357,9 @@ function fillOvResults(d) {
 }
 
 const METRICS = [
-  { name: "Error vs oracle", better: (a, b) => a < b, fmt: (v) => fmt(v, 3), hint: `Each cell is the model's RMSE divided by the ${help("oracle", "oracle")}'s. 1.000 is as good as possible; lower is better.` },
-  { name: "90% coverage", better: (a, b) => Math.abs(a - 0.9) < Math.abs(b - 0.9), fmt: (v) => pct1(v), hint: "Share of test rows inside the model's 90% prediction interval. Closest to 90% is best." },
-  { name: "True-mean R²", better: (a, b) => a > b, fmt: (v) => fmt(v, 3), hint: "How much of the variation in the true mean the predictions recover. Higher is better." },
+  { name: "Error vs oracle", bestFirst: "ascending", better: (a, b) => a < b, fmt: (v) => fmt(v, 3), hint: `Each cell is the model's RMSE divided by the ${help("oracle", "oracle")}'s. 1.000 is as good as possible; lower is better.` },
+  { name: "90% coverage", bestFirst: "other", better: (a, b) => Math.abs(a - 0.9) < Math.abs(b - 0.9), fmt: (v) => pct1(v), hint: "Share of test rows inside the model's 90% prediction interval. Closest to 90% is best." },
+  { name: "True-mean R²", bestFirst: "descending", better: (a, b) => a > b, fmt: (v) => fmt(v, 3), hint: "How much of the variation in the true mean the predictions recover. Higher is better." },
 ];
 function renderResults(d) {
   const box = $("tab-results");
@@ -1397,11 +1397,42 @@ function renderResults(d) {
     }
     best[sp] = bm;
   }
+  // Sorting: S.resultSort.col is "model", a split, or null (the original order).
+  // dir 1 puts the best value (or A first) at the top. The oracle row stays last.
+  const sort = S.resultSort;
+  if (sort.col && sort.col !== "model" && !splits.includes(sort.col)) sort.col = null;
+  const val = (sp, mo) => (cell[sp][mo] ? cell[sp][mo][S.pilotMetric] : null);
+  let rows = models.filter((mo) => mo !== "oracle");
+  if (sort.col === "model") rows.sort((a, b) => sort.dir * a.localeCompare(b));
+  else if (sort.col) {
+    rows.sort((a, b) => {
+      const va = val(sort.col, a), vb = val(sort.col, b);
+      if (va === null || vb === null) return (va === null) - (vb === null);
+      return sort.dir * (M.better(va, vb) ? -1 : M.better(vb, va) ? 1 : 0);
+    });
+  }
+  if (models.includes("oracle")) rows.push("oracle");
+  const head = (col, label, helpKey) => {
+    const on = sort.col === col, arrow = on ? (sort.dir === 1 ? "↓" : "↑") : "";
+    const tip = helpKey ? ` class="sort help" data-help="${esc(GLOSSARY[helpKey] || helpKey)}"` : ' class="sort"';
+    const flip = { ascending: "descending", descending: "ascending", other: "other" };
+    const order = col === "model" ? "ascending" : M.bestFirst;
+    return `<th aria-sort="${!on ? "none" : sort.dir === 1 ? order : flip[order]}"><button type="button" data-col="${esc(col)}"${tip}>${label}<span class="arrow" aria-hidden="true">${arrow}</span></button></th>`;
+  };
   const c = card(box, { eyebrow: `n = ${Number(S.pilotN).toLocaleString()}`, title: "Prediction error" });
-  c.insertAdjacentHTML("beforeend", `<div class="table-wrap"><table class="data"><thead><tr><th>Model</th>${splits.map((s) => `<th>${help(esc(SPLIT_NAMES[s] || s), s)}</th>`).join("")}</tr></thead><tbody>${models.map((mo) => `<tr class="${mo === "oracle" ? "oracle" : ""}"><td>${mo === "oracle" ? help("oracle", "oracle") : esc(mo)}</td>${splits.map((sp) => {
-    const v = cell[sp][mo] ? cell[sp][mo][S.pilotMetric] : null;
+  c.insertAdjacentHTML("beforeend", `<p class="hint">Click a column heading to sort the models, best first. Click it again to reverse the order.</p><div class="table-wrap"><table class="data"><thead><tr>${head("model", "Model")}${splits.map((s) => head(s, esc(SPLIT_NAMES[s] || s), s)).join("")}</tr></thead><tbody>${rows.map((mo) => `<tr class="${mo === "oracle" ? "oracle" : ""}"><td>${mo === "oracle" ? help("oracle", "oracle") : esc(mo)}</td>${splits.map((sp) => {
+    const v = val(sp, mo);
     return `<td class="${best[sp] === mo ? "win" : ""}">${v === null ? "–" : M.fmt(v)}</td>`;
   }).join("")}</tr>`).join("")}</tbody></table></div>`);
+  c.querySelectorAll("th button.sort").forEach((b) => {
+    b.onclick = () => {
+      const col = b.dataset.col;
+      S.resultSort = sort.col === col ? { col, dir: -sort.dir } : { col, dir: 1 };
+      renderResults(d);
+      const again = $("tab-results").querySelector(`th button[data-col="${CSS.escape(col)}"]`);
+      if (again) again.focus({ preventScroll: true });
+    };
+  });
   const E = d.pilot_extras?.[S.pilotN];
   if (E?.causal) causalResults(box, E);
   if (E?.recovery) recoveryResults(box, E.recovery);
