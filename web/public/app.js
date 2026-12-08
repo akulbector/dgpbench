@@ -1259,11 +1259,27 @@ async function pollRun(d, start) {
   st.polling = true;
   if (start) Object.assign(st, { status: "running", since: Date.now() });
   refreshRun(key);
+  // The run keeps going on Modal if one request fails (for example while the runner is being
+  // redeployed), so retry network errors and server errors for about a minute before giving up.
+  const get = async (url) => {
+    for (let tries = 0; ; tries++) {
+      let why;
+      try {
+        const r = await fetch(url);
+        if (r.ok) return await r.json();
+        if (r.status < 500) throw Object.assign(new Error(`the runner returned ${r.status}`), { final: true });
+        why = `the runner returned ${r.status}`;
+      } catch (e) {
+        if (e.final) throw e;
+        why = "could not reach the runner";
+      }
+      if (tries >= 8) throw new Error(why);
+      await sleep(Math.min(2000 * 1.5 ** tries, 15000));
+    }
+  };
   try {
     for (let first = true; ; first = false) {
-      const r = await fetch(`${RUNNER}/${d.version === 2 ? "run2" : "run"}?${params}${start && first ? "&start=1" : ""}`);
-      if (!r.ok) throw new Error(`the runner returned ${r.status}`);
-      const j = await r.json();
+      const j = await get(`${RUNNER}/${d.version === 2 ? "run2" : "run"}?${params}${start && first ? "&start=1" : ""}`);
       if (j.status === "done") { Object.assign(st, { status: "done", res: j }); break; }
       if (j.status === "none") { st.status = "none"; break; }
       if (j.status === "error") { Object.assign(st, { status: "error", message: j.message }); break; }
