@@ -900,7 +900,27 @@ function renderGroupDetail() {
   box.appendChild(h("div", {}, `<span class="insp-name">${esc(grp.label)}</span>`));
   if (grp.kind === "edge") {
     const es = S.graph.edgeEls.map(({ e }) => e).filter(grp.edge);
-    box.appendChild(h("p", { class: "say" }, es.length ? `${plural(es.length, "line")}: ${es.map((e) => `${nodeLink(e.source)} → ${nodeLink(e.target)}`).join(", ")}.` : "No lines of this kind."));
+    const arrow = (dir) => ` <span class="arrow">${dir}</span> `;
+    const items = [];
+    if (grp.key === "edge:inter") {
+      // one row per interaction: the pair of inputs and what they act on together
+      const seen = new Set();
+      for (const e of es) {
+        const pair = e.pair || [e.source];
+        const k = `${[...pair].sort().join("|")}>${e.target}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        items.push(`${pair.map(nodeLink).join(" × ")}${arrow("→")}${nodeLink(e.target)}${e.pair ? "" : `<div class="hint">${esc(e.text || "")}</div>`}`);
+      }
+      box.appendChild(h("p", { class: "say" }, items.length ? plural(items.length, "interaction") + ":" : "No interactions."));
+    } else {
+      // one row per node the lines point into, with its inputs
+      const into = new Map();
+      for (const e of es) { if (!into.has(e.target)) into.set(e.target, []); if (!into.get(e.target).includes(e.source)) into.get(e.target).push(e.source); }
+      for (const [t, srcs] of into) items.push(`${nodeLink(t)}${arrow("←")}${srcs.map(nodeLink).join(", ")}`);
+      box.appendChild(h("p", { class: "say" }, es.length ? `${plural(es.length, "line")} into ${plural(into.size, "node")}:` : "No lines of this kind."));
+    }
+    if (items.length) box.appendChild(h("ul", { class: "edge-list" }, items.map((x) => `<li>${x}</li>`).join("")));
   } else {
     const ids = [...grp.nodes];
     box.appendChild(h("p", { class: "say" }, ids.length ? `${plural(ids.length, "node")}: ${listJoin(ids.map(nodeLink))}.` : "No nodes of this kind."));

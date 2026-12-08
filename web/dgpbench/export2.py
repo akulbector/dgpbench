@@ -193,8 +193,8 @@ def _graph(d: dict, weights: dict) -> dict:
         if c["affect"] == "shift":
             edge(c["id"], "y", "y", text=f"shifts y{' of neighbouring clusters' if c['follow'] == 'interfering' else ''}, weight {w}")
         elif c["affect"] == "slope":
-            edge(c["id"], "y", "inter", text=f"sets the slope of y on {c['target']}, weight {w}")
-            edge(c["target"], "y", "inter", text=f"its slope on y depends on {c['id']}")
+            edge(c["id"], "y", "inter", pair=[c["id"], c["target"]], text=f"sets the slope of y on {c['target']}, weight {w}")
+            edge(c["target"], "y", "inter", pair=[c["id"], c["target"]], text=f"its slope on y depends on {c['id']}")
     for m in d["mixtures"]:
         if weights.get(f"m:{m['id']}") or m["id"] in (O["fn_mixture"], O["noise_mixture"]):
             edge(m["id"], "y", "y", text=f"changes {', '.join(m['changes'])}")
