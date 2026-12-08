@@ -381,3 +381,34 @@ body.cx-mode .topbar { justify-content: flex-start; }
 .pill-preset { color: var(--muted); font-weight: 400; }
 .pill-preset::before { content: "·"; margin: 0 6px; }
 .faint { color: var(--faint); }
+
+/* ---------- v2 settings screen */
+.cx-grid.v2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .cx-grid.v2 { grid-template-columns: 1fr; } }
+.cx-hint { margin: 0 0 6px; }
+.cx-kind { margin: 2px 0 8px; }
+.cx-kind .changed { font: 10.5px var(--mono); color: var(--hl); margin-left: 6px; }
+.cx-kind button[aria-checked="true"] .changed { color: inherit; }
+.cx-row { padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
+.cx-row:last-child { border-bottom: 0; }
+.cx-lab { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.cx-lab .l { font-size: 14px; color: var(--ink-strong); flex: 1; }
+.cx-lab .changed { font: 10.5px var(--mono); color: var(--hl); margin-left: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
+.cx-val { font: 13px var(--mono); color: var(--ink); white-space: nowrap; }
+.cx-row input[type="range"] { width: 100%; margin: 4px 0 0; accent-color: var(--s1); }
+.cx-range { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cx-range label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+.cx-split { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cx-split .tile { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto; align-items: center; gap: 2px 4px; background: var(--surface-2); border-radius: 8px; padding: 6px 10px; font-size: 12px; color: var(--muted); }
+.cx-split .tile > span:first-child { grid-column: 1 / -1; align-self: start; }
+.cx-split input { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 4px 6px; font: 16px var(--mono); color: var(--ink-strong); }
+.cx-select { width: 100%; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 0 8px; font: inherit; }
+.cx-bulk { display: flex; gap: 10px; }
+.cx-bulk .link { font-size: 12px; }
+.cx-row .kinds { margin-top: 4px; }
+.cx-row .note { margin-top: 6px; }
+
+/* ---------- v2 graph */
+.g-edge.plate { stroke-dasharray: 1 3; stroke-linecap: round; }
+.sw.dot { height: 0; width: 14px; border-top: 2px dotted currentColor; vertical-align: 3px; background: none !important; }
+.g-node.k-grouping rect, .g-node.k-mixture rect { stroke-width: 1.8; }

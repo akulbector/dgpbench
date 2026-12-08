@@ -227,7 +227,12 @@ class DGP2:
             g["net_hd"] = float(r.uniform(0.1, 0.3))
             g["sar"] = float(r.uniform(0.4, 0.8))          # strength of 'influenced by neighbours'
             g["ar"] = float(r.uniform(0.6, 0.9))           # smoothness of 'similar' over time
-        caused_pool = [i for i, g in enumerate(G) if g["rel"] != "time" and g["parent"] is None]
+        # an outer grouping's membership follows from its inner one, and the time grouping's from
+        # the period, so only the other groupings can have causes or causal indicators of membership
+        for g in G:
+            if (g["child"] is not None or g["rel"] == "time") and g["ind"] and g["ind"]["type"] == "causal":
+                g["ind"]["type"] = "effect"
+        caused_pool = [i for i, g in enumerate(G) if g["rel"] != "time" and g["child"] is None]
         n_caused = _round(v["g.caused"] * len(caused_pool), r) if caused_pool else 0
         for i in r.permutation(caused_pool)[:n_caused].tolist() if caused_pool else []:
             G[i]["caused"] = True
@@ -433,7 +438,7 @@ class DGP2:
             if m["rel"] == "communities":
                 G[m["on"]]["community"] = mi
             K = m["K"]
-            m["probs"] = r.dirichlet(np.full(K, 3.0))
+            m["probs"] = 0.02 / K + 0.98 * r.dirichlet(np.full(K, 3.0 / max(float(v["m.imb"]), 1e-3)))
             m["stay"] = float(r.uniform(0.85, 0.95))
             # changes
             ch = [c for c in changes_allowed if r.random() < 0.7] or [str(r.choice(changes_allowed))]

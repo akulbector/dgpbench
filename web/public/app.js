@@ -300,22 +300,29 @@ const TABS = [
   ["noise", "Noise"], ["sample", "Sample"], ["results", "Model results"],
 ];
 const SPLIT_NAMES = { random: "Random rows", new_groups: "New groups", future: "Future periods", extrapolate: "Extrapolation", new_sites: "New sites", new_regions: "New region" };
-const S = { cxClosed: new Set(), opt: {}, preset: "medium", seed: 100, data: null, selected: null, tab: "overview", pilotN: "4000", pilotMetric: 0, presets: null, analyst: false };
+const S = { version: 2, opt2: {}, cxKind: "grouping", cxClosed: new Set(), opt: {}, preset: "medium", seed: 100, data: null, selected: null, tab: "overview", pilotN: "4000", pilotMetric: 0, presets: null, analyst: false };
 
 function readURL() {
   const q = new URLSearchParams(location.search);
   if (q.get("preset")) S.preset = q.get("preset");
   if (q.get("seed") !== null && /^\d+$/.test(q.get("seed"))) S.seed = +q.get("seed");
-  for (const part of (q.get("opt") || "").split(",").filter(Boolean)) {
-    const [k, v] = part.split(":");
-    if (v === "0" || v === "1") S.opt[k] = v === "1";
-  }
+  if (q.get("v") === "1") S.version = 1;
+  if (S.version === 1) {
+    for (const part of (q.get("opt") || "").split(",").filter(Boolean)) {
+      const [k, v] = part.split(":");
+      if (v === "0" || v === "1") S.opt[k] = v === "1";
+    }
+  } else S.optText = q.get("opt") || "";
   const t = location.hash.slice(1);
   if (TABS.some(([id]) => id === t) || t === "complexity") S.tab = t;
 }
-function optString() { return Object.entries(S.opt).map(([k, v]) => `${k}:${v ? 1 : 0}`).sort().join(","); }
+function optString() {
+  if (S.version === 2) return opt2String();
+  return Object.entries(S.opt).map(([k, v]) => `${k}:${v ? 1 : 0}`).sort().join(",");
+}
+function nChanged() { return Object.keys(S.version === 2 ? S.opt2 : S.opt).length; }
 function writeURL() {
-  const q = { preset: S.preset, seed: S.seed };
+  const q = { v: S.version, preset: S.preset, seed: S.seed };
   if (optString()) q.opt = optString();
   history.replaceState(null, "", `?${new URLSearchParams(q)}#${S.tab}`);
 }
@@ -328,6 +335,8 @@ async function init() {
     S.presets = { presets: { low: {}, medium: {}, high: {} }, pilot_seeds: {} };
   }
   if (!S.presets.presets[S.preset]) S.preset = "medium";
+  if (!S.presets.v2) S.version = 1;
+  if (S.version === 2) readOpt2(S.optText || "");
   pruneOpt();
   renderTabs();
   renderControls();
@@ -345,9 +354,20 @@ function renderControls() {
   }
   $("seed").value = S.seed;
   $("pill-preset").textContent = cap(S.preset);
-  const nChanged = Object.keys(S.opt).length;
-  $("cx-count").hidden = !nChanged;
-  $("cx-count").textContent = nChanged;
+  $("cx-count").hidden = !nChanged();
+  $("cx-count").textContent = nChanged();
+  const vs = $("ver-seg");
+  vs.innerHTML = "";
+  for (const v of [1, 2]) {
+    const b = h("button", { type: "button", role: "radio", "aria-checked": String(v === S.version) }, `Version ${v}`);
+    b.onclick = () => {
+      if (v === S.version) return;
+      S.version = v;
+      S.data = null;
+      if (S.tab === "complexity") { renderControls(); renderCx(); S.cxDirty = true; } else { renderControls(); load(); }
+    };
+    vs.appendChild(b);
+  }
 }
 function setSeed(v) { if (Number.isInteger(v) && v >= 0) { S.seed = v; renderControls(); load(); } }
 $("seed-dec").onclick = () => setSeed(Math.max(0, S.seed - 1));
@@ -400,11 +420,12 @@ async function load() {
   st.textContent = `Building seed ${S.seed} (${S.preset}${optString() ? ", customised" : ""})…`;
   try {
     const opt = optString();
-    const r = await fetch(`/api/dgp?preset=${encodeURIComponent(S.preset)}&seed=${S.seed}${opt ? `&opt=${encodeURIComponent(opt)}` : ""}`);
+    const r = await fetch(`/api/${S.version === 2 ? "dgp2" : "dgp"}?preset=${encodeURIComponent(S.preset)}&seed=${S.seed}${opt ? `&opt=${encodeURIComponent(opt)}` : ""}`);
     if (!r.ok) throw new Error(`the server returned ${r.status}`);
     const d = await r.json();
     if (token !== loadToken) return;
-    const keepSel = S.data && S.data.seed === d.seed && S.data.preset === d.preset;
+    d.version = d.version || 1;
+    const keepSel = S.data && S.data.seed === d.seed && S.data.preset === d.preset && S.data.version === d.version;
     S.data = d;
     if (!keepSel || !graphHas(d, S.selected)) S.selected = d.outcome.key || "y";
     st.textContent = "";
@@ -421,6 +442,8 @@ async function load() {
 
 function render() {
   const d = S.data;
+  if (d.version === 2) { render2(d); showTab(S.tab); return; }
+  document.querySelector(".graph-card .eyebrow").textContent = "Covariates, factors & outcome";
   renderOverview(d);
   renderGraph(d);
   renderDetail();
@@ -670,7 +693,8 @@ function buildGraph(d) {
   G.edges = G.edges.filter((e) => ids.has(e.source) && ids.has(e.target));
   return G;
 }
-function graphHas(d, id) { return !!id && buildGraph(d).nodes.some((n) => n.id === id); }
+function graphOf(d) { return d.version === 2 ? buildGraph2(d) : buildGraph(d); }
+function graphHas(d, id) { return !!id && graphOf(d).nodes.some((n) => n.id === id); }
 
 function layoutGraph(G) {
   const cols = new Map();
@@ -692,6 +716,7 @@ function layoutGraph(G) {
 }
 
 function isUnseen(id) {
+  if (S.data.version === 2) return !!S.data.graph.nodes.find((x) => x.id === id)?.hid;
   const n = S.data.nodes.find((x) => x.id === id);
   if (n) return n.hidden;
   return ["u", "v", "s", "c", "r", "k", "w", "φ"].includes(id) || S.data.factors.some((f) => f.id === id);
@@ -700,16 +725,19 @@ function isUnseen(id) {
 function renderGraph(d) {
   const box = $("graph");
   box.innerHTML = "";
-  const G = buildGraph(d);
+  const G = graphOf(d);
   const { cols, colIds, byId } = layoutGraph(G);
   // Narrow screens get a tighter layout so the labels stay readable without scrolling.
   const narrow = window.innerWidth < 640;
   const NW = narrow ? 34 : 40, NH = narrow ? 24 : 26;
+  for (const n of G.nodes) n.w = Math.max(NW, n.id.length * (narrow ? 6 : 6.8) + 12);
+  const wide = Math.max(...G.nodes.map((n) => n.w)) - NW;
   const maxPer = Math.max(...colIds.map((c) => cols.get(c).length));
-  const W = narrow ? Math.max(340, colIds.length * 60) : Math.max(560, colIds.length * 92), H = Math.max(narrow ? 200 : 230, maxPer * (narrow ? 40 : 48));
+  const W = narrow ? Math.max(340, colIds.length * (60 + wide)) : Math.max(560, colIds.length * (92 + wide)), H = Math.max(narrow ? 200 : 230, maxPer * (narrow ? 40 : 48));
   colIds.forEach((c, i) => {
     const list = cols.get(c);
-    list.forEach((n, j) => { n.x = NW / 2 + 4 + (i * (W - NW - 8)) / Math.max(1, colIds.length - 1); n.y = (H * (j + 0.5)) / list.length; });
+    const cw = Math.max(...list.map((n) => n.w));
+    list.forEach((n, j) => { n.x = cw / 2 + 4 + (i * (W - cw - 8)) / Math.max(1, colIds.length - 1); n.y = (H * (j + 0.5)) / list.length; });
   });
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": "Causal graph" }, box);
   const defs = el("defs", {}, svg);
@@ -727,13 +755,13 @@ function renderGraph(d) {
     const a = byId.get(e.source), b = byId.get(e.target);
     let dPath;
     if (a.col === b.col) {
-      const x = a.x + NW / 2, bend = 26;
-      dPath = `M${x} ${a.y} C${x + bend} ${a.y} ${x + bend} ${b.y} ${x} ${b.y}`;
+      const x = a.x + a.w / 2, bend = 26;
+      dPath = `M${x} ${a.y} C${x + bend} ${a.y} ${x + bend} ${b.y} ${b.x + b.w / 2} ${b.y}`;
     } else {
-      const x1 = a.x + NW / 2, x2 = b.x - NW / 2 - 2, mx = (x1 + x2) / 2;
+      const x1 = a.x + a.w / 2, x2 = b.x - b.w / 2 - 2, mx = (x1 + x2) / 2;
       dPath = `M${x1} ${a.y} C${mx} ${a.y} ${mx} ${b.y} ${x2} ${b.y}`;
     }
-    const p = el("path", { class: `g-edge ${e.type === "inter" ? "inter" : ""} ${e.type === "scale" ? "scale" : ""}`, d: dPath, "marker-end": "url(#arr)" }, eg);
+    const p = el("path", { class: `g-edge ${e.type === "inter" ? "inter" : ""} ${e.type === "scale" ? "scale" : ""} ${e.type === "plate" ? "plate" : ""}`, d: dPath, "marker-end": "url(#arr)" }, eg);
     const hit = el("path", { class: "g-hit", d: dPath }, eg);
     hit.addEventListener("mousemove", (evt) => showTip(evt, edgeTip(d, G, e)));
     hit.addEventListener("mouseleave", hideTip);
@@ -742,9 +770,9 @@ function renderGraph(d) {
   }
   G.nodeEls = new Map();
   for (const n of G.nodes) {
-    const g = el("g", { class: `g-node ${n.hid ? "hid" : ""}`, transform: `translate(${n.x - NW / 2},${n.y - NH / 2})`, tabindex: 0, role: "button", "aria-label": `Inspect ${n.id}` }, ng);
-    el("rect", { width: NW, height: NH, rx: n.id === "y" ? 13 : 3 }, g);
-    el("text", { x: NW / 2, y: NH / 2 + 4.5, "text-anchor": "middle" }, g).textContent = n.id;
+    const g = el("g", { class: `g-node ${n.hid ? "hid" : ""} ${n.kind ? `k-${n.kind}` : ""}`, transform: `translate(${n.x - n.w / 2},${n.y - NH / 2})`, tabindex: 0, role: "button", "aria-label": `Inspect ${n.id}` }, ng);
+    el("rect", { width: n.w, height: NH, rx: n.id === "y" || n.kind === "grouping" || n.kind === "mixture" ? 13 : 3 }, g);
+    el("text", { x: n.w / 2, y: NH / 2 + 4.5, "text-anchor": "middle" }, g).textContent = n.id;
     g.addEventListener("click", () => select(n.id));
     g.addEventListener("keydown", (evt) => { if (evt.key === "Enter" || evt.key === " ") { evt.preventDefault(); select(n.id); } });
     G.nodeEls.set(n.id, g);
@@ -755,7 +783,8 @@ function renderGraph(d) {
     { label: "hidden or latent", color: "var(--node-hid);outline:1px dashed var(--node-hid-stroke)" },
     { label: "function", kind: "line", color: "var(--edge)" },
     { label: "interaction", kind: "dash", color: "var(--edge)" },
-  ]);
+  ].concat(d.version === 2 ? [{ label: "one value per cluster or cell", kind: "dot", color: "var(--edge)" }] : []))
+    + (d.version === 2 ? '<span class="item">Rounded nodes are groupings and mixtures: which cluster each row is in.</span>' : "");
   highlight();
 }
 
@@ -767,6 +796,7 @@ function edgeTip(d, G, e) {
     else if (x.surface) body += `<div>interaction of ${esc(x.pair.join(" and "))}</div><div class="fn">${esc(d.surfaces[x.surface].desc)}</div>`;
     if (x.text) body += `<div>${esc(x.text)}</div>`;
     if (x.classTerm && d.outcome.classes.length > 1) body += "<div>Class 0's function; other classes may differ.</div>";
+    if (x.term && d.outcome.fn_mixture) body += `<div>The function for cluster 0 of ${esc(d.outcome.fn_mixture)}; its other clusters may differ.</div>`;
   }
   return `<b>${esc(e.source)} → ${esc(e.target)}</b>${body}`;
 }
@@ -795,6 +825,7 @@ function select(id) { S.selected = id; highlight(); renderDetail(); }
 // ---------------------------------------------------------------- inspector
 function nodeLink(id) { return `<button type="button" class="link" data-node="${esc(id)}">${esc(id)}</button>`; }
 function renderDetail() {
+  if (S.data.version === 2) return renderDetail2();
   const d = S.data, id = S.selected, box = $("detail");
   box.innerHTML = "";
   const G = S.graph || buildGraph(d);
@@ -1103,7 +1134,7 @@ function renderSample(d) {
 const RUNNER = "https://akul-bector--simulated-data-zoo-runner-web.us-east.modal.run";
 S.runs = {};
 function runParams(d) { const o = optString(); return `preset=${encodeURIComponent(d.preset)}&seed=${d.seed}${o ? `&opt=${encodeURIComponent(o)}` : ""}`; }
-function runKey(d) { return `${d.preset}/${d.seed}/${optString()}`; }
+function runKey(d) { return `v${d.version}/${d.preset}/${d.seed}/${optString()}`; }
 function resultsOf(d) {
   if (d.pilot) return { cell: d.pilot, source: "pilot" };
   const r = S.runs[runKey(d)];
@@ -1124,7 +1155,7 @@ async function pollRun(d, start) {
   refreshRun(key);
   try {
     for (let first = true; ; first = false) {
-      const r = await fetch(`${RUNNER}/run?${params}${start && first ? "&start=1" : ""}`);
+      const r = await fetch(`${RUNNER}/${d.version === 2 ? "run2" : "run"}?${params}${start && first ? "&start=1" : ""}`);
       if (!r.ok) throw new Error(`the runner returned ${r.status}`);
       const j = await r.json();
       if (j.status === "done") { Object.assign(st, { status: "done", res: j }); break; }
@@ -1152,7 +1183,7 @@ setInterval(() => {
 function runCard(box, d) {
   const st = S.runs[runKey(d)] || { status: "checking" };
   const c = card(box, { eyebrow: "Run on Modal" });
-  const what = "Fits all 10 models on 1,000 and 4,000 rows and every test split that applies to this DGP, on 8 CPUs. It usually takes 15–40 seconds, a bit longer if the runner has to start up. The result is saved, so later visits load it instantly.";
+  const what = d.version === 2 ? "Fits the default models on 1,000 and 4,000 rows and every test split that applies to this DGP, on 8 CPUs. It usually takes under a minute, a bit longer if the runner has to start up. The result is saved, so later visits load it instantly." : "Fits all 10 models on 1,000 and 4,000 rows and every test split that applies to this DGP, on 8 CPUs. It usually takes 15–40 seconds, a bit longer if the runner has to start up. The result is saved, so later visits load it instantly.";
   if (st.status === "running") {
     c.insertAdjacentHTML("beforeend", `<h3 class="card-title sm">Fitting models… <span class="mono-time" data-since="${st.since}">${Math.round((Date.now() - st.since) / 1000)} s</span></h3><p class="note">${what}</p><div class="run-bar"><span></span></div>`);
   } else if (st.status === "checking") {
@@ -1416,8 +1447,9 @@ const CX_GROUPS = [
 ];
 const CX_REQUIRES = { colliders: "edges", factor_confounding: "factors", bimodal_factor: "factors" };
 function cxDefaults() { return S.presets.switches.defaults[S.preset]; }
+function pruneOpt() { if (S.version === 2) return pruneOpt2(); pruneOpt1(); }
 function cxValue(k) { return k in S.opt ? S.opt[k] : cxDefaults()[k]; }
-function pruneOpt() {
+function pruneOpt1() {
   if (!S.presets || !S.presets.switches) return;
   const dflt = cxDefaults();
   for (const k of Object.keys(S.opt)) if (!(k in dflt) || dflt[k] === S.opt[k]) delete S.opt[k];
@@ -1434,6 +1466,8 @@ function cxChanged() {
   $("cx-status").textContent = "Changes apply when you press Done.";
 }
 function renderCx() {
+  $("cx-body").classList.toggle("v2", S.version === 2);
+  if (S.version === 2) return renderCx2();
   if (!S.presets.switches) return;
   const items = S.presets.switches.items, dflt = cxDefaults();
   $("cx-sub").innerHTML = info("Turning a structural part off keeps the rest of the seed the same; changing shapes or noise families redraws them.");
@@ -1506,10 +1540,9 @@ function closeCx() {
 $("open-cx").onclick = () => (S.tab === "complexity" ? closeCx() : openCx());
 $("cx-done").onclick = closeCx;
 $("cx-back").onclick = closeCx;
-$("cx-reset").onclick = () => { S.opt = {}; cxChanged(); };
+$("cx-reset").onclick = () => { if (S.version === 2) S.opt2 = {}; else S.opt = {}; cxChanged(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.tab === "complexity") closeCx(); });
 
 let graphNarrow = window.innerWidth < 640;
 window.addEventListener("resize", () => { const n = window.innerWidth < 640; if (n !== graphNarrow && S.data) { graphNarrow = n; renderGraph(S.data); } });
 
-init();

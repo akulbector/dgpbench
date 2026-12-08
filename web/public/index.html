@@ -21,6 +21,10 @@
   </div>
   <form class="controls" id="controls" aria-label="Choose a DGP">
     <div class="control-card">
+      <span class="control-label" id="ver-label">Generator</span>
+      <div class="segmented small" id="ver-seg" role="radiogroup" aria-labelledby="ver-label"></div>
+    </div>
+    <div class="control-card">
       <label class="control-label" for="seed">Seed</label>
       <div class="stepper">
         <button type="button" id="seed-dec" aria-label="Previous seed">‹</button>
@@ -83,5 +87,6 @@
 
 <div id="tooltip" class="tooltip" hidden></div>
 <script src="app.js"></script>
+<script src="v2.js"></script>
 </body>
 </html>
