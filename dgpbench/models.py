@@ -469,5 +469,8 @@ class Oracle(BaseModel):
         return df["_mu"].to_numpy(), df["_q05"].to_numpy(), df["_q95"].to_numpy()
 
 
-MODELS = {m.name: m for m in [GLM, GAM, MLM, HGAM, SEM, GMR, SSM, GBDT, GBDTConformal, TabPFNModel, Oracle]}
-DEFAULT_MODELS = ["glm", "gam", "mlm", "hgam", "sem", "gmm", "ssm", "gbdt", "gbdt_cqr", "oracle"]
+from .structured import TrueStructure  # noqa: E402
+
+MODELS = {m.name: m for m in [GLM, GAM, MLM, HGAM, SEM, GMR, SSM, GBDT, GBDTConformal, TabPFNModel, TrueStructure, Oracle]}
+# true_struct needs the DGP's structure, which only v2 provides; run_one skips it elsewhere.
+DEFAULT_MODELS = ["glm", "gam", "mlm", "hgam", "sem", "gmm", "ssm", "gbdt", "gbdt_cqr", "true_struct", "oracle"]

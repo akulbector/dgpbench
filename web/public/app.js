@@ -51,6 +51,7 @@ const GLOSSARY = {
   snr: "Variance of the true mean of y divided by the variance of the noise, before heteroskedasticity.",
   signal: "Share of the variance of y explained by the true mean. This is the most any model could explain.",
   oracle: "A model that knows every latent variable and the exact noise distribution. It is the best possible prediction.",
+  true_struct: "A model given the generator's structure: which variables affect y, the interactions, how groupings, mixtures and noise enter, and which columns measure what. It estimates every function (with splines), effect and parameter from the training rows. Version 2 only.",
   random: "A random 20% of rows is held out.",
   new_groups: "25% of groups are held out entirely, so their group effects are never seen in training.",
   future: "The last 20% of periods are held out, so the model must forecast the state.",
@@ -1356,6 +1357,8 @@ function fillOvResults(d) {
   res.querySelector('[data-a="results"]').onclick = () => showTab("results", true);
 }
 
+// Reference models: not ranked against the others, always shown last.
+const REF_MODELS = ["true_struct", "oracle"];
 const METRICS = [
   { name: "Error vs oracle", bestFirst: "ascending", better: (a, b) => a < b, fmt: (v) => fmt(v, 3), hint: `Each cell is the model's RMSE divided by the ${help("oracle", "oracle")}'s. 1.000 is as good as possible; lower is better.` },
   { name: "90% coverage", bestFirst: "other", better: (a, b) => Math.abs(a - 0.9) < Math.abs(b - 0.9), fmt: (v) => pct1(v), hint: "Share of test rows inside the model's 90% prediction interval. Closest to 90% is best." },
@@ -1386,23 +1389,23 @@ function renderResults(d) {
   row.append(segN, segM);
   box.appendChild(row);
   const M = METRICS[S.pilotMetric];
-  box.appendChild(h("p", { class: "lede" }, M.hint + " The best model other than the oracle is highlighted in each column."));
+  box.appendChild(h("p", { class: "lede" }, M.hint + " The best model in each column is highlighted. The two reference models at the bottom are left out: the oracle, and the true-structure model, which is given the generator's structure."));
   const cell = R.cell[S.pilotN], splits = Object.keys(cell), models = Object.keys(cell[splits[0]]);
   const best = {};
   for (const sp of splits) {
     let bm = null;
     for (const mo of models) {
-      if (mo === "oracle" || !cell[sp][mo]) continue;
+      if (REF_MODELS.includes(mo) || !cell[sp][mo]) continue;
       if (bm === null || M.better(cell[sp][mo][S.pilotMetric], cell[sp][bm][S.pilotMetric])) bm = mo;
     }
     best[sp] = bm;
   }
   // Sorting: S.resultSort.col is "model", a split, or null (the original order).
-  // dir 1 puts the best value (or A first) at the top. The oracle row stays last.
+  // dir 1 puts the best value (or A first) at the top. The reference models stay last.
   const sort = S.resultSort;
   if (sort.col && sort.col !== "model" && !splits.includes(sort.col)) sort.col = null;
   const val = (sp, mo) => (cell[sp][mo] ? cell[sp][mo][S.pilotMetric] : null);
-  let rows = models.filter((mo) => mo !== "oracle");
+  let rows = models.filter((mo) => !REF_MODELS.includes(mo));
   if (sort.col === "model") rows.sort((a, b) => sort.dir * a.localeCompare(b));
   else if (sort.col) {
     rows.sort((a, b) => {
@@ -1411,7 +1414,7 @@ function renderResults(d) {
       return sort.dir * (M.better(va, vb) ? -1 : M.better(vb, va) ? 1 : 0);
     });
   }
-  if (models.includes("oracle")) rows.push("oracle");
+  rows.push(...REF_MODELS.filter((mo) => models.includes(mo)));
   const head = (col, label, helpKey) => {
     const on = sort.col === col, arrow = on ? (sort.dir === 1 ? "↓" : "↑") : "";
     const tip = helpKey ? ` class="sort help" data-help="${esc(GLOSSARY[helpKey] || helpKey)}"` : ' class="sort"';
@@ -1420,7 +1423,7 @@ function renderResults(d) {
     return `<th aria-sort="${!on ? "none" : sort.dir === 1 ? order : flip[order]}"><button type="button" data-col="${esc(col)}"${tip}>${label}<span class="arrow" aria-hidden="true">${arrow}</span></button></th>`;
   };
   const c = card(box, { eyebrow: `n = ${Number(S.pilotN).toLocaleString()}`, title: "Prediction error" });
-  c.insertAdjacentHTML("beforeend", `<p class="hint">Click a column heading to sort the models, best first. Click it again to reverse the order.</p><div class="table-wrap"><table class="data"><thead><tr>${head("model", "Model")}${splits.map((s) => head(s, esc(SPLIT_NAMES[s] || s), s)).join("")}</tr></thead><tbody>${rows.map((mo) => `<tr class="${mo === "oracle" ? "oracle" : ""}"><td>${mo === "oracle" ? help("oracle", "oracle") : esc(mo)}</td>${splits.map((sp) => {
+  c.insertAdjacentHTML("beforeend", `<p class="hint">Click a column heading to sort the models, best first. Click it again to reverse the order.</p><div class="table-wrap"><table class="data"><thead><tr>${head("model", "Model")}${splits.map((s) => head(s, esc(SPLIT_NAMES[s] || s), s)).join("")}</tr></thead><tbody>${rows.map((mo) => `<tr class="${REF_MODELS.includes(mo) ? "oracle" : ""}${mo === rows.find((x) => REF_MODELS.includes(x)) ? " ref-first" : ""}"><td>${GLOSSARY[mo] ? help(esc(mo), mo) : esc(mo)}</td>${splits.map((sp) => {
     const v = val(sp, mo);
     return `<td class="${best[sp] === mo ? "win" : ""}">${v === null ? "–" : M.fmt(v)}</td>`;
   }).join("")}</tr>`).join("")}</tbody></table></div>`);

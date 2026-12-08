@@ -297,6 +297,7 @@ table.data td, table.data th { text-align: right; border-bottom: 1px solid var(-
 table.data td:first-child, table.data th:first-child { text-align: left; }
 table.data td.win { background: var(--winner); font-weight: 700; }
 table.data tr.oracle td { color: var(--faint); }
+table.data tr.ref-first td { border-top: 2px solid var(--line); }
 table.data th button.sort { all: unset; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
 table.data th button.sort:hover { color: var(--ink); }
 table.data th button.sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }

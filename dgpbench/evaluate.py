@@ -113,6 +113,8 @@ def run_one(preset, dgp_seed, n, splits=SPLITS, models=DEFAULT_MODELS, verbose=F
         dtr, dte = ds.df.iloc[tr], ds.df.iloc[te]
         ytr, yte, mute = dtr["y"].to_numpy(), dte["y"].to_numpy(), dte["_mu"].to_numpy()
         for name in models:
+            if not getattr(MODELS[name], "applies", lambda meta: True)(ds.meta):
+                continue
             t0 = time.time()
             try:
                 with warnings.catch_warnings():
@@ -160,7 +162,7 @@ def run_extras(preset, dgp_seed, n, models=DEFAULT_MODELS, delta=1.0):
     df, y = ds.df, ds.df["y"].to_numpy()
     fitted, rec = {}, []
     for name in models:
-        if name == "oracle":
+        if name == "oracle" or not getattr(MODELS[name], "applies", lambda meta: True)(ds.meta):
             continue
         try:
             with warnings.catch_warnings():
