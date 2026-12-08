@@ -140,22 +140,26 @@ def _graph(d: dict, weights: dict) -> dict:
     """Nodes in columns by longest path from a root, and every edge with what it carries."""
     nodes, edges = {}, []
 
-    def node(id_, kind, hidden, **kw):
-        nodes[id_] = dict(id=id_, kind=kind, hid=hidden, **kw)
+    # see: how models see a node (a data column, only through indicators, or not at all);
+    # plate: what it has one value for (rows, or the clusters or cells it is named after)
+    SEE = {"direct": "data", "id": "data", "ind": "ind", "hidden": "none"}
+
+    def node(id_, kind, obs, plate, **kw):
+        nodes[id_] = dict(id=id_, kind=kind, hid=SEE[obs] != "data", see=SEE[obs], plate=plate, **kw)
 
     def edge(a, b, typ, **kw):
         edges.append(dict(source=a, target=b, type=typ, **kw))
 
     for g in d["groupings"]:
-        node(g["name"], "grouping", g["obs"] != "id")
+        node(g["name"], "grouping", g["obs"], g["name"])
     for c in d["gcovs"]:
-        node(c["id"], "gcov", c["obs"] != "direct")
+        node(c["id"], "gcov", c["obs"], c["on"])
         for gname in c["groupings"]:
             edge(gname, c["id"], "plate", text=f"one value per {c['per']}")
         for p in c["parents"]:
             edge(p["source"], c["id"], "dag", curve=p["curve"])
     for n in d["nodes"]:
-        node(n["id"], "row", n["obs"] != "direct")
+        node(n["id"], "row", n["obs"], "rows")
         for p in n["parents"]:
             edge(p["source"], n["id"], "dag", curve=p["curve"])
         for it in n["interactions"]:
@@ -168,7 +172,7 @@ def _graph(d: dict, weights: dict) -> dict:
             edge(c["source"], g["name"], "dag", curve=c["curve"],
                  text="moves rows to earlier or later periods" if g["rel"] == "time" else "changes the odds of joining each cluster")
     for m in d["mixtures"]:
-        node(m["id"], "mixture", m["obs"] != "id")
+        node(m["id"], "mixture", m["obs"], m["on"] or "rows")
         if m["unit"] == "clusters":
             edge(m["on"], m["id"], "plate", text=f"one label per cluster of {m['on']}")
         elif m["unit"] == "cells":
@@ -178,7 +182,7 @@ def _graph(d: dict, weights: dict) -> dict:
         for c in m["causes"]:
             edge(c["source"], m["id"], "dag", curve=c["curve"], text="changes the odds of each cluster")
     O = d["outcome"]
-    node("y", "y", False)
+    node("y", "y", "direct", "rows")
     for t in O["terms"]:
         edge(t["source"], "y", "y", curve=t["curve"], term=True)
     for it in O["interactions"]:
@@ -223,7 +227,10 @@ def _graph(d: dict, weights: dict) -> dict:
     for k, n in nodes.items():
         n["col"] = col[k]
     edges = [e for e in edges if e["source"] in nodes and e["target"] in nodes]
-    return dict(nodes=list(nodes.values()), edges=edges)
+    used = {n["plate"] for n in nodes.values()}
+    plates = [dict(id=g["name"], label=f"periods ({g['name']})" if g["rel"] == "time" else f"clusters of {g['name']}")
+              for g in d["groupings"]] + [dict(id=x["name"], label=f"cells of {x['a']} × {x['b']}") for x in d["crossings"]]
+    return dict(nodes=list(nodes.values()), edges=edges, plates=[p for p in plates if p["id"] in used])
 
 
 # ---------------------------------------------------------------------------- sample

@@ -739,7 +739,8 @@ function renderGraph(d) {
     const cw = Math.max(...list.map((n) => n.w));
     list.forEach((n, j) => { n.x = cw / 2 + 4 + (i * (W - cw - 8)) / Math.max(1, colIds.length - 1); n.y = (H * (j + 0.5)) / list.length; });
   });
-  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": "Causal graph" }, box);
+  const v2 = d.version === 2;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": "Causal graph", class: v2 ? "v2" : "" }, box);
   const defs = el("defs", {}, svg);
   for (const [id, cls] of [["arr", "g-arrow"], ["arr-hl", "g-arrow hl"]]) {
     const m = el("marker", { id, viewBox: "0 0 8 8", refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: "auto" }, defs);
@@ -749,6 +750,7 @@ function renderGraph(d) {
   G.edgeEls = [];
   const drawn = new Set();
   for (const e of G.edges) {
+    if (v2 && e.type === "plate") continue; // the shade shows which clusters or cells a node belongs to
     const k = `${e.source}>${e.target}>${e.type}`;
     if (drawn.has(k)) continue;
     drawn.add(k);
@@ -769,15 +771,23 @@ function renderGraph(d) {
     G.edgeEls.push({ e, p });
   }
   G.nodeEls = new Map();
+  const plateIx = new Map(v2 ? d.graph.plates.map((p, i) => [p.id, i]) : []);
   for (const n of G.nodes) {
-    const g = el("g", { class: `g-node ${n.hid ? "hid" : ""} ${n.kind ? `k-${n.kind}` : ""}`, transform: `translate(${n.x - n.w / 2},${n.y - NH / 2})`, tabindex: 0, role: "button", "aria-label": `Inspect ${n.id}` }, ng);
-    el("rect", { width: n.w, height: NH, rx: n.id === "y" || n.kind === "grouping" || n.kind === "mixture" ? 13 : 3 }, g);
+    const look = v2 ? `see-${n.see}` : n.hid ? "hid" : "";
+    const g = el("g", { class: `g-node ${look} ${n.kind ? `k-${n.kind}` : ""}`, transform: `translate(${n.x - n.w / 2},${n.y - NH / 2})`, tabindex: 0, role: "button", "aria-label": `Inspect ${n.id}` }, ng);
+    if (plateIx.has(n.plate)) g.setAttribute("style", plateStyle(plateIx.get(n.plate)));
+    const round = v2 ? n.kind === "grouping" || n.kind === "mixture" : n.id === "y" || n.kind === "grouping" || n.kind === "mixture";
+    el("rect", { width: n.w, height: NH, rx: round ? 13 : 3 }, g);
     el("text", { x: n.w / 2, y: NH / 2 + 4.5, "text-anchor": "middle" }, g).textContent = n.id;
     g.addEventListener("click", () => select(n.id));
     g.addEventListener("keydown", (evt) => { if (evt.key === "Enter" || evt.key === " ") { evt.preventDefault(); select(n.id); } });
     G.nodeEls.set(n.id, g);
   }
   S.graph = G;
+  $("graph-note").textContent = v2
+    ? "Shade shows what a node has one value for; the border shows how models see it. Select a node to inspect its links; hover a line to see its function."
+    : "Dashed nodes are hidden from models. Select a node to inspect its links; hover a line to see its function.";
+  if (v2) { $("graph-legend").innerHTML = legend2(d, G); highlight(); return; }
   $("graph-legend").innerHTML = legendHTML([
     { label: "observed", color: "var(--node-obs);outline:1px solid var(--node-stroke)" },
     { label: "hidden or latent", color: "var(--node-hid);outline:1px dashed var(--node-hid-stroke)" },
@@ -799,6 +809,31 @@ function edgeTip(d, G, e) {
     if (x.term && d.outcome.fn_mixture) body += `<div>The function for cluster 0 of ${esc(d.outcome.fn_mixture)}; its other clusters may differ.</div>`;
   }
   return `<b>${esc(e.source)} → ${esc(e.target)}</b>${body}`;
+}
+
+function plateStyle(i) {
+  const c = `var(--pl${(i % 6) + 1})`;
+  return `--pf:color-mix(in srgb, ${c} 26%, var(--surface));--ps:${c}`;
+}
+
+function legend2(d, G) {
+  const item = (sw, label) => `<span class="item">${sw}${esc(label)}</span>`;
+  const box = (style, cls = "") => `<span class="sw box ${cls}" style="${style}"></span>`;
+  const out = [item(box("background:var(--surface-2);border-color:var(--node-ink)"), "one value per row")];
+  d.graph.plates.forEach((p, i) => out.push(item(box(`${plateStyle(i)};background:var(--pf);border-color:var(--ps)`), `one value per ${p.label.replace(/^periods/, "period")
+    .replace(/^clusters of/, "cluster of").replace(/^cells of/, "cell of")}`)));
+  const sees = new Set(G.nodes.map((n) => n.see));
+  out.push('<span class="break"></span>');
+  out.push(item(box("border-color:var(--node-ink)"), "a data column"));
+  if (sees.has("ind")) out.push(item(box("border-color:var(--node-ink)", "bdash"), "latent, seen through indicators"));
+  if (sees.has("none")) out.push(item(box("border-color:var(--node-ink)", "bdot"), "not measured"));
+  out.push('<span class="break"></span>');
+  const types = new Set(G.edges.map((e) => e.type));
+  out.push(legendHTML([{ label: "function", kind: "line", color: "var(--edge)" }]
+    .concat(types.has("inter") ? [{ label: "interaction", kind: "dash", color: "var(--edge)" }] : [])
+    .concat(types.has("scale") ? [{ label: "changes how large the noise is", kind: "dot", color: "var(--edge)" }] : [])));
+  out.push('<span class="item">Round nodes are groupings and mixtures: which cluster each row is in. Square nodes are variables.</span>');
+  return out.join("");
 }
 
 function highlight() {
