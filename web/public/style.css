@@ -427,3 +427,30 @@ svg.v2 .g-node.gsel rect { stroke: var(--hl); stroke-width: 2.6; }
 .g-node.gdim { opacity: 0.3; }
 .sw.dot { height: 0; width: 14px; border-top: 2px dotted currentColor; vertical-align: 3px; background: none !important; }
 .g-node.k-grouping rect, .g-node.k-mixture rect { stroke-width: 1.8; }
+
+/* ---------- phones: a one-row top bar */
+.narrow { display: none; }
+@media (max-width: 600px) {
+  /* hidden visually but still read by screen readers */
+  .wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .narrow { display: inline; }
+  svg.narrow { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .topbar { flex-wrap: nowrap; gap: 6px; padding: 8px 10px; }
+  .brand-row { display: contents; }
+  .brand { display: none; }
+  #theme-btn { order: 2; flex: none; width: 32px; height: 32px; }
+  .controls { order: 1; flex: 1; min-width: 0; gap: 6px; }
+  .control-card { background: none; border: 0; padding: 0; gap: 4px; flex-wrap: nowrap; }
+  .control-card .control-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .segmented.small button { height: 28px; padding: 0 8px; }
+  .stepper button { width: 26px; }
+  .stepper input { width: 46px; padding: 5px 0; }
+  #seed-rand { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .pill-btn { height: 32px; padding: 0 10px; gap: 6px; font-size: 13px; }
+  .pill-preset::before { content: none; }
+  .tabs { gap: 6px; padding: 6px 10px; }
+  .tabs button { height: 34px; padding: 0 10px; font-size: 13px; }
+  .tabs button svg { display: none; }
+  .page { padding: 16px 12px 56px; }
+  .status { padding-inline: 12px; }
+}

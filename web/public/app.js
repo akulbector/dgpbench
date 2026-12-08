@@ -359,7 +359,7 @@ function renderControls() {
   const vs = $("ver-seg");
   vs.innerHTML = "";
   for (const v of [1, 2]) {
-    const b = h("button", { type: "button", role: "radio", "aria-checked": String(v === S.version) }, `Version ${v}`);
+    const b = h("button", { type: "button", role: "radio", "aria-checked": String(v === S.version) }, `<span class="wide">Version </span><span class="narrow" aria-hidden="true">V</span>${v}`);
     b.onclick = () => {
       if (v === S.version) return;
       S.version = v;

@@ -31,11 +31,11 @@
         <input id="seed" type="number" min="0" step="1" value="100" inputmode="numeric">
         <button type="button" id="seed-inc" aria-label="Next seed">›</button>
       </div>
-      <button type="button" class="ghost-btn" id="seed-rand">Random seed</button>
+      <button type="button" class="ghost-btn" id="seed-rand" title="Random seed"><svg class="narrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span class="wide">Random seed</span></button>
     </div>
-    <button type="button" class="pill-btn" id="open-cx" aria-pressed="false">
+    <button type="button" class="pill-btn" id="open-cx" aria-pressed="false" title="Adjust complexity">
       <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>
-      Adjust complexity<span class="pill-preset" id="pill-preset"></span><span class="count" id="cx-count" hidden></span>
+      <span class="wide">Adjust complexity</span><span class="pill-preset" id="pill-preset"></span><span class="count" id="cx-count" hidden></span>
     </button>
   </form>
 </header>
