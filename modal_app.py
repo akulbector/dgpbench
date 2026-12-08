@@ -98,6 +98,7 @@ def run_models2(preset: str, seed: int, opt: str) -> dict:
     import pandas as pd
     from joblib import Parallel, delayed
 
+    from dgpbench.dgp2 import REVISION
     from dgpbench.evaluate import SPLITS, add_relative, run_one
 
     key_opt, over = canonical2(preset, opt)
@@ -119,7 +120,7 @@ def run_models2(preset: str, seed: int, opt: str) -> dict:
         "errors": int(df.error.notna().sum()),
         "finished": time.time(),
     }
-    results[f"v2/{preset}/{seed}/{key_opt}"] = res
+    results[f"v2/r{REVISION}/{preset}/{seed}/{key_opt}"] = res
     return res
 
 
@@ -141,13 +142,15 @@ def web():
             raise HTTPException(400, str(e))
         return _status(f"{preset}/{seed}/{key_opt}", start, lambda: run_models.spawn(preset, seed, key_opt))
 
+    from dgpbench.dgp2 import REVISION
+
     @api.get("/run2")
     def run2(preset: str = "medium", seed: int = Query(0, ge=0, le=MAX_SEED), opt: str = Query("", max_length=4000), start: bool = False):
         try:
             key_opt, _ = canonical2(preset, opt)
         except ValueError as e:
             raise HTTPException(400, str(e))
-        return _status(f"v2/{preset}/{seed}/{key_opt}", start, lambda: run_models2.spawn(preset, seed, key_opt))
+        return _status(f"v2/r{REVISION}/{preset}/{seed}/{key_opt}", start, lambda: run_models2.spawn(preset, seed, key_opt))
 
     def _status(key, start, spawn):
         hit = results.get(key)

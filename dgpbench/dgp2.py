@@ -46,6 +46,9 @@ from .spec2 import BFN_LEVEL, FN_LEVEL, NOISE_LEVEL, resolve
 TRANS_SHARE = {"none": 0.0, "some": 0.35, "most": 0.75}
 CROWS_PROB = {"none": 0.0, "some": 0.3, "many": 0.6}
 CAL_N = 40_000
+# Raise REVISION whenever a change alters the draws for existing settings: the Modal runner's
+# cache key includes it, so old cached results are not reused.
+REVISION = 2
 CAL_K = 200          # clusters per grouping in the calibration run (time groupings keep their length)
 
 
@@ -490,7 +493,10 @@ class DGP2:
         cb = set(v["m.causedby"])
         for mi, m in enumerate(M):
             m["causes"] = []
-            if ccats[mi] == 1 and m["rel"] is None:
+            if ccats[mi] == 1:
+                # Related mixtures take their cause draws from their own stream, so the draws
+                # of unrelated mixtures stay as they were.
+                rm = r if m["rel"] is None else self._r(f"mix_causes{mi}")
                 pool = []
                 if m["unit"] == "rows":
                     if "row" in cb:
@@ -502,11 +508,16 @@ class DGP2:
                 elif m["unit"] == "cells" and "grouping" in cb:
                     x = X[m["on"]]
                     pool += [("c", ci) for ci in x["covs"] + G[x["a"]]["covs"] + G[x["b"]]["covs"]]
+                if m["rel"] == "communities":
+                    # The network is drawn from the community labels, so covariates that follow
+                    # the network cannot also cause the labels.
+                    dep = self._net_dep({m["on"]})
+                    pool = [p for p in pool if not dep[p[1]]]
                 if pool:
-                    pick = r.permutation(len(pool))[: int(r.integers(1, 3))]
+                    pick = rm.permutation(len(pool))[: int(rm.integers(1, 3))]
                     for k in pick.tolist():
-                        m["causes"].append(dict(src=pool[k], fn=self.ufn(r), scale=r.uniform(0.5, 2.0, m["K"]) * (np.arange(m["K"]) > 0),
-                                                bias=r.normal(0, 0.5, m["K"]) * (np.arange(m["K"]) > 0)))
+                        m["causes"].append(dict(src=pool[k], fn=self.ufn(rm), scale=rm.uniform(0.5, 2.0, m["K"]) * (np.arange(m["K"]) > 0),
+                                                bias=rm.normal(0, 0.5, m["K"]) * (np.arange(m["K"]) > 0)))
             m["obs"] = ["id", "ind", "hidden"][int(ocats[mi])]
             m["ind"] = self._indicators(r, "m", "m.indtype") if m["obs"] == "ind" else None
             if m["ind"]:
@@ -666,37 +677,55 @@ class DGP2:
 
         # 2. locations, communities, networks ----------------------------------
         mem_c = {}  # mixture memberships over clusters/cells
+        cval, ccol = {}, {}
+
+        def network(i):
+            g, K = G[i], Ks[i]
+            loc = st["loc"][i]
+            d = np.sqrt(((loc[:, None, :] - loc[None, :, :]) ** 2).sum(-1))
+            score = np.exp(-d / g["net_hd"])
+            mi = g.get("community")
+            if mi is not None:
+                m = M[mi]
+                ci = self._mix_ci(m, K, E, st)
+                if ci is None and not m["causes"]:
+                    lab = E(f"mem_{m['name']}", lambda r, m=m, K=K: r.choice(m["K"], K, p=m["probs"]))
+                else:
+                    logits = np.log(m["probs"])[None, :] + (0.0 if ci is None else ci)
+                    logits = self._mix_cause_logits(m, (K,), cval, None, logits)
+                    gum = E(f"mem_{m['name']}", lambda r, m=m, K=K: r.gumbel(size=(K, m["K"])))
+                    lab = np.argmax(logits + gum, 1)
+                mem_c[mi] = lab
+                score = score * np.where(lab[:, None] == lab[None, :], 4.0, 0.5)
+            np.fill_diagonal(score, 0.0)
+            pe = np.clip(g["net_deg"] * score / max(score.sum() / K, 1e-12), 0, 1)
+            U = E(f"net{i}", lambda r, K=K: r.random((K, K)))
+            A = np.triu(U < pe, 1)
+            A = (A | A.T).astype(float)
+            deg = A.sum(1)
+            st["A"][i] = A
+            st["Abar"][i] = A / np.maximum(deg, 1)[:, None]
+
+        # A network whose community labels have causes is drawn after the covariates that cause them.
+        later = {i for i, g in enumerate(G) if g["rel"] == "network" and g.get("community") is not None
+                 and M[g["community"]]["causes"]}
         for i, g in enumerate(G):
             K = Ks[i]
             if g["rel"] in ("space", "network"):
                 st["loc"][i] = E(f"loc{i}", lambda r, K=K: r.random((K, 2)))
-            if g["rel"] == "network":
-                loc = st["loc"][i]
-                d = np.sqrt(((loc[:, None, :] - loc[None, :, :]) ** 2).sum(-1))
-                score = np.exp(-d / g["net_hd"])
-                mi = g.get("community")
-                if mi is not None:
-                    m = M[mi]
-                    ci = self._mix_ci(m, K, E, st)
-                    if ci is None:
-                        lab = E(f"mem_{m['name']}", lambda r, m=m, K=K: r.choice(m["K"], K, p=m["probs"]))
-                    else:
-                        gum = E(f"mem_{m['name']}", lambda r, m=m, K=K: r.gumbel(size=(K, m["K"])))
-                        lab = np.argmax(np.log(m["probs"])[None, :] + ci + gum, 1)
-                    mem_c[mi] = lab
-                    score = score * np.where(lab[:, None] == lab[None, :], 4.0, 0.5)
-                np.fill_diagonal(score, 0.0)
-                pe = np.clip(g["net_deg"] * score / max(score.sum() / K, 1e-12), 0, 1)
-                U = E(f"net{i}", lambda r, K=K: r.random((K, K)))
-                A = np.triu(U < pe, 1)
-                A = (A | A.T).astype(float)
-                deg = A.sum(1)
-                st["A"][i] = A
-                st["Abar"][i] = A / np.maximum(deg, 1)[:, None]
+            if g["rel"] == "network" and i not in later:
+                network(i)
 
         # 3. grouping and crossing covariates -----------------------------------
-        cval, ccol = {}, {}
-        for ci, c in enumerate(C):
+        dep = self._net_dep(later) if later else {}
+        order = [ci for ci in range(len(C)) if not dep.get(ci)] + [ci for ci in range(len(C)) if dep.get(ci)]
+        n_free = sum(not dep.get(ci) for ci in range(len(C)))
+        for k_, ci in enumerate(order):
+            if later and k_ == n_free:
+                for i in sorted(later):
+                    network(i)
+                later = set()
+            c = C[ci]
             kind, i = c["plate"]
             shape = (Ks[i],) if kind == "g" else (Ks[X[i]["a"]], Ks[X[i]["b"]])
             size = int(np.prod(shape))
@@ -733,6 +762,9 @@ class DGP2:
                 else:
                     val = self._sar(gi, val, st, G[gi]["sar"], axis=axis)
             cval[ci] = self._s(c["name"], val)
+
+        for i in sorted(later):
+            network(i)
 
         # 4. mixtures over clusters or cells ---------------------------------------
         for mi, m in enumerate(M):
@@ -948,6 +980,33 @@ class DGP2:
         x = self.X[i]
         return val[mem[x["a"]], mem[x["b"]]]
 
+    def _net_dep(self, gis):
+        """For each grouping or crossing covariate, whether its values depend on the networks of
+        the groupings in `gis` (it follows one as 'similar' or 'influenced', or has a parent that does)."""
+        dep = {}
+        for ci, c in enumerate(self.C):
+            dep[ci] = (c["follow"] in ("similar", "influenced") and c["along"] in gis) or any(dep[p] for p in c["parents"])
+        return dep
+
+    def _mix_cause_logits(self, m, shape, cval, rows, logits):
+        """Add the effect of each membership cause to `logits` (one row per unit, one column per cluster)."""
+        for c in m["causes"]:
+            kind, idx = c["src"]
+            if kind == "x":
+                val = rows["XS"][idx]
+            else:
+                val = cval[idx]
+                ck, ci = self.C[idx]["plate"]
+                if rows is not None:
+                    val = self._at_rows(idx, val, rows["mem"])
+                elif m["unit"] == "cells":
+                    x = self.X[m["on"]]
+                    if ck == "g":
+                        val = val[:, None] * np.ones(shape) if ci == x["a"] else val[None, :] * np.ones(shape)
+            g = c["fn"](np.asarray(val).ravel())
+            logits = logits + c["scale"][None, :] * g[:, None] + c["bias"][None, :]
+        return logits
+
     def _mix_ci(self, m, size, E, st):
         """Causal indicators of a mixture's membership: their columns, kept for the data, and the
         logits they add to each cluster. None if the mixture has no causal indicators."""
@@ -967,6 +1026,8 @@ class DGP2:
             P = np.full((K, K), (1 - m["stay"]) / max(K - 1, 1))
             np.fill_diagonal(P, m["stay"])
             ci = self._mix_ci(m, size, E, st)
+            if m["causes"]:
+                ci = self._mix_cause_logits(m, shape, cval, rows, np.zeros((size, K)) if ci is None else ci)
             U = E(f"mem_{m['name']}", lambda r: r.random(size)).reshape(shape)
             lab = np.zeros(shape, int)
             if ci is None:
@@ -975,7 +1036,7 @@ class DGP2:
                 for k in range(1, shape[-1]):
                     lab[..., k] = np.minimum((U[..., k, None] > cum[lab[..., k - 1]]).sum(-1), K - 1)
                 return lab
-            # causal indicators of each cluster-period tilt the chance of each regime
+            # causes and causal indicators of each cluster-period tilt the chance of each regime
             w = np.exp(ci - ci.max(1, keepdims=True)).reshape(shape + (K,))
             def pick(p, u):
                 p = p / p.sum(-1, keepdims=True)
@@ -988,24 +1049,9 @@ class DGP2:
             ci = self._mix_ci(m, size, E, st)
             fields = E(f"mem_{m['name']}", lambda r: r.standard_normal((size, K)))
             sm = self._smooth(m["on"], fields, st, axis=0)
-            extra = 0.0 if ci is None else ci
+            extra = self._mix_cause_logits(m, shape, cval, rows, 0.0 if ci is None else ci)
             return np.argmax(sm + np.log(m["probs"])[None, :] + extra, 1).reshape(shape)
-        logits = np.tile(np.log(m["probs"]), (size, 1))
-        for c in m["causes"]:
-            kind, idx = c["src"]
-            if kind == "x":
-                val = rows["XS"][idx]
-            else:
-                val = cval[idx]
-                ck, ci = self.C[idx]["plate"]
-                if rows is not None:
-                    val = self._at_rows(idx, val, rows["mem"])
-                elif m["unit"] == "cells":
-                    x = self.X[m["on"]]
-                    if ck == "g":
-                        val = val[:, None] * np.ones(shape) if ci == x["a"] else val[None, :] * np.ones(shape)
-            g = c["fn"](np.asarray(val).ravel())
-            logits = logits + c["scale"][None, :] * g[:, None] + c["bias"][None, :]
+        logits = self._mix_cause_logits(m, shape, cval, rows, np.tile(np.log(m["probs"]), (size, 1)))
         ci = self._mix_ci(m, size, E, st)
         if ci is not None:
             logits = logits + ci

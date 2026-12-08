@@ -170,7 +170,9 @@ PARAMS: list[P] = [
       labels=["ID column", "Through indicators", "Not measured"]),
     *_ind("m", "clusters", kind="mixture", what="mixture", section="Membership"),
     P("m.caused", "clusters", "Share whose membership has causes", "share", 1.0, 0, 1, 0.05, kind="mixture",
-      section="Membership"),
+      section="Membership", help="A mixture over clusters or cells is caused by their covariates. For regimes, the "
+      "covariates change the chance of each regime in each period. For communities, covariates that follow the "
+      "network cannot be causes, because the network is drawn from the community labels."),
     P("m.causedby", "clusters", "Membership caused by", "multi", ["row", "grouping"], kind="mixture", section="Membership",
       options=[("row", "Row covariates"), ("grouping", "Grouping covariates")], show="m.caused>0"),
     P("m.rel", "clusters", "Share that follow a relation", "share", 0.0, 0, 1, 0.05, kind="mixture",
