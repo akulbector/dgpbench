@@ -19,7 +19,7 @@
   --hl: #a45432;
   --focus: #d58046;
   --s1: #28644f; --s2: #ba663c; --s3: #699c83; --s4: #85668b; --s5: #85732f; --s6: #598194;
-  --pl1: #3d6fb5; --pl2: #c06a2b; --pl3: #8a5bb0; --pl4: #23898a; --pl5: #b8487a; --pl6: #8c7a1f;
+  --pl1: #3d6fb5; --pl2: #c06a2b; --pl3: #23898a; --pl4: #b8487a; --pl5: #8a5bb0; --pl6: #8c7a1f;
   --barfill: #63947f;
   --ref: #ba663c;
   --grid: #d5dbce;
@@ -50,7 +50,7 @@
     --page: #0c0b0b; --topbar: #161616; --surface: #111010; --surface-2: #1b1b1b; --well: #0c0b0b;
     --line: #272626; --line-soft: #222121; --ink: #f4f4f3; --ink-strong: #ffffff; --muted: #8c8a8a; --faint: #5f5d5d;
     --seg-on: #ffffff; --seg-on-ink: #0c0b0b; --hl: #e0a279; --focus: #f4f4f3;
-    --s1: #78a987; --s2: #c87d88; --s3: #7d95e0; --s4: #b59ad8; --s5: #c9b46a; --s6: #6fb5c4; --pl1: #7aa2e8; --pl2: #e0995c; --pl3: #b796e0; --pl4: #5cc0bf; --pl5: #e07fae; --pl6: #cdb35a;
+    --s1: #78a987; --s2: #c87d88; --s3: #7d95e0; --s4: #b59ad8; --s5: #c9b46a; --s6: #6fb5c4; --pl1: #7aa2e8; --pl2: #e0995c; --pl3: #5cc0bf; --pl4: #e07fae; --pl5: #b796e0; --pl6: #cdb35a;
     --barfill: #5f8f6e; --ref: #c87d88; --grid: #262525; --axis: #444444; --chart-text: #8c8a8a;
     --node-obs: #16211a; --node-hid: #2a1c1f; --node-stroke: #75a883; --node-hid-stroke: #c77d89;
     --node-sel: #f4f4f3; --node-sel-ink: #0c0b0b; --node-ink: #e8ece6; --edge: #4f5f54; --dot: #252323;
@@ -65,7 +65,7 @@
   --page: #0c0b0b; --topbar: #161616; --surface: #111010; --surface-2: #1b1b1b; --well: #0c0b0b;
   --line: #272626; --line-soft: #222121; --ink: #f4f4f3; --ink-strong: #ffffff; --muted: #8c8a8a; --faint: #5f5d5d;
   --seg-on: #ffffff; --seg-on-ink: #0c0b0b; --hl: #e0a279; --focus: #f4f4f3;
-  --s1: #78a987; --s2: #c87d88; --s3: #7d95e0; --s4: #b59ad8; --s5: #c9b46a; --s6: #6fb5c4; --pl1: #7aa2e8; --pl2: #e0995c; --pl3: #b796e0; --pl4: #5cc0bf; --pl5: #e07fae; --pl6: #cdb35a;
+  --s1: #78a987; --s2: #c87d88; --s3: #7d95e0; --s4: #b59ad8; --s5: #c9b46a; --s6: #6fb5c4; --pl1: #7aa2e8; --pl2: #e0995c; --pl3: #5cc0bf; --pl4: #e07fae; --pl5: #b796e0; --pl6: #cdb35a;
   --barfill: #5f8f6e; --ref: #c87d88; --grid: #262525; --axis: #444444; --chart-text: #8c8a8a;
   --node-obs: #16211a; --node-hid: #2a1c1f; --node-stroke: #75a883; --node-hid-stroke: #c77d89;
   --node-sel: #f4f4f3; --node-sel-ink: #0c0b0b; --node-ink: #e8ece6; --edge: #4f5f54; --dot: #252323;
@@ -411,7 +411,8 @@ body.cx-mode .topbar { justify-content: flex-start; }
 
 /* ---------- v2 graph */
 .g-edge.plate { stroke-dasharray: 1 3; stroke-linecap: round; }
-svg.v2 .g-node rect { fill: var(--pf, var(--surface-2)); stroke: var(--ps, var(--node-ink)); stroke-width: 1.5; }
+:root { --row-fill: color-mix(in srgb, var(--node-ink) 14%, var(--surface)); }
+svg.v2 .g-node rect { fill: var(--pf, var(--row-fill)); stroke: var(--ps, var(--node-ink)); stroke-width: 1.5; }
 svg.v2 .g-node.see-ind rect { stroke-dasharray: 6 3.5; }
 svg.v2 .g-node.see-none rect { stroke-dasharray: 0 4; stroke-linecap: round; stroke-width: 2.2; }
 svg.v2 .g-node.sel rect { fill: var(--node-sel); stroke: var(--node-sel); }

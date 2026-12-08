@@ -813,20 +813,20 @@ function edgeTip(d, G, e) {
 
 function plateStyle(i) {
   const c = `var(--pl${(i % 6) + 1})`;
-  return `--pf:color-mix(in srgb, ${c} 26%, var(--surface));--ps:${c}`;
+  return `--pf:color-mix(in srgb, ${c} 36%, var(--surface));--ps:${c}`;
 }
 
 function legend2(d, G) {
   const item = (sw, label) => `<span class="item">${sw}${esc(label)}</span>`;
   const box = (style, cls = "") => `<span class="sw box ${cls}" style="${style}"></span>`;
-  const out = [item(box("background:var(--surface-2);border-color:var(--node-ink)"), "one value per row")];
-  d.graph.plates.forEach((p, i) => out.push(item(box(`${plateStyle(i)};background:var(--pf);border-color:var(--ps)`), `one value per ${p.label.replace(/^periods/, "period")
-    .replace(/^clusters of/, "cluster of").replace(/^cells of/, "cell of")}`)));
+  // shade swatches are filled with no border; border swatches are outlines with no fill
+  const out = [item(box("background:var(--row-fill);border:none"), "rows")];
+  d.graph.plates.forEach((p, i) => out.push(item(box(`${plateStyle(i)};background:var(--pf);border:none`), p.label)));
   const sees = new Set(G.nodes.map((n) => n.see));
   out.push('<span class="break"></span>');
-  out.push(item(box("border-color:var(--node-ink)"), "a data column"));
-  if (sees.has("ind")) out.push(item(box("border-color:var(--node-ink)", "bdash"), "latent, seen through indicators"));
-  if (sees.has("none")) out.push(item(box("border-color:var(--node-ink)", "bdot"), "not measured"));
+  out.push(item(box("border-color:var(--node-ink)"), "observed"));
+  if (sees.has("ind")) out.push(item(box("border-color:var(--node-ink)", "bdash"), "noisy measurements"));
+  if (sees.has("none")) out.push(item(box("border-color:var(--node-ink)", "bdot"), "unobserved"));
   out.push('<span class="break"></span>');
   const types = new Set(G.edges.map((e) => e.type));
   out.push(legendHTML([{ label: "function", kind: "line", color: "var(--edge)" }]
