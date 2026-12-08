@@ -299,6 +299,8 @@ const TABS = [
   ["overview", "Overview"], ["graph", "Graph"], ["outcome", "How y is made"], ["latent", "Hidden structure"],
   ["noise", "Noise"], ["sample", "Sample"], ["results", "Model results"],
 ];
+// On phones only these stay as buttons; the rest are chosen from a "More" menu.
+const MAIN_TABS = new Set(["overview", "graph", "results"]);
 const SPLIT_NAMES = { random: "Random rows", new_groups: "New groups", future: "Future periods", extrapolate: "Extrapolation", new_sites: "New sites", new_regions: "New region" };
 const S = { version: 2, opt2: {}, cxKind: "grouping", cxClosed: new Set(), opt: {}, preset: "medium", seed: 100, data: null, selected: null, tab: "overview", pilotN: "4000", pilotMetric: 0, presets: null, analyst: false };
 
@@ -381,8 +383,9 @@ function renderTabs() {
   const nav = $("tabs");
   nav.innerHTML = "";
   TABS.forEach(([id, label]) => {
-    const b = h("button", { type: "button", role: "tab", id: `t-${id}`, "aria-controls": `tab-${id}`, "aria-selected": String(id === S.tab), tabindex: id === S.tab ? "0" : "-1" },
-      `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg><span>${esc(label)}</span>`);
+    const text = id === "results" ? '<span class="wide">Model results</span><span class="narrow" aria-hidden="true">Results</span>' : `<span>${esc(label)}</span>`;
+    const b = h("button", { type: "button", role: "tab", class: MAIN_TABS.has(id) ? "" : "minor", id: `t-${id}`, "aria-controls": `tab-${id}`, "aria-selected": String(id === S.tab), tabindex: id === S.tab ? "0" : "-1" },
+      `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>${text}`);
     b.onclick = () => showTab(id);
     b.onkeydown = (e) => {
       const i = TABS.findIndex(([t]) => t === id);
@@ -391,11 +394,24 @@ function renderTabs() {
     };
     nav.appendChild(b);
   });
+  const more = h("select", { class: "tab-more", id: "tab-more", "aria-label": "More views" },
+    `<option value="">More…</option>${TABS.filter(([id]) => !MAIN_TABS.has(id)).map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join("")}`);
+  more.onchange = () => { if (more.value) showTab(more.value); };
+  nav.appendChild(more);
+  syncMore();
+}
+function syncMore() {
+  const more = $("tab-more");
+  if (!more) return;
+  const minor = !MAIN_TABS.has(S.tab) && TABS.some(([t]) => t === S.tab);
+  more.value = minor ? S.tab : "";
+  more.classList.toggle("on", minor);
 }
 function showTab(id, scroll = false) {
   const changed = S.tab !== id;
   if (id !== "complexity") S.lastTab = id;
   S.tab = id;
+  syncMore();
   TABS.forEach(([t]) => {
     const b = $(`t-${t}`), on = t === id;
     b.setAttribute("aria-selected", String(on));

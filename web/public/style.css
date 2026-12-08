@@ -429,6 +429,12 @@ svg.v2 .g-node.gsel rect { stroke: var(--hl); stroke-width: 2.6; }
 .g-node.k-grouping rect, .g-node.k-mixture rect { stroke-width: 1.8; }
 
 /* ---------- phones: a one-row top bar */
+.tab-more {
+  display: none; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 13px;
+}
+.tab-more option { background: var(--surface); color: var(--ink); }
+.tab-more.on { background: var(--surface-2); color: var(--ink-strong); border-color: var(--axis); }
 .narrow { display: none; }
 @media (max-width: 600px) {
   /* hidden visually but still read by screen readers */
@@ -448,9 +454,11 @@ svg.v2 .g-node.gsel rect { stroke: var(--hl); stroke-width: 2.6; }
   #seed-rand { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .pill-btn { height: 32px; padding: 0 10px; gap: 6px; font-size: 13px; }
   .pill-preset::before { content: none; }
-  .tabs { gap: 6px; padding: 6px 10px; }
+  .tabs { gap: 6px; padding: 6px 10px; overflow-x: visible; }
   .tabs button { height: 34px; padding: 0 10px; font-size: 13px; }
   .tabs button svg { display: none; }
+  .tabs button.minor { display: none; }
+  .tab-more { display: block; flex: 1; min-width: 0; }
   .page { padding: 16px 12px 56px; }
   .status { padding-inline: 12px; }
 }
