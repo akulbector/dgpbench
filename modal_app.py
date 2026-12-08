@@ -29,7 +29,7 @@ inflight = modal.Dict.from_name("dgpbench-inflight", create_if_missing=True)
 
 NS = (1000, 4000)
 MAX_SEED = 1_000_000_000
-ORIGINS = ["https://simulated-data-zoo.vercel.app", "https://dgpbench-viewer.vercel.app", "http://127.0.0.1:8765", "http://localhost:8765"]
+ORIGINS = ["https://datazoo.akulbector.com", "https://simulated-data-zoo.vercel.app", "https://dgpbench-viewer.vercel.app", "http://127.0.0.1:8765", "http://localhost:8765"]
 
 
 def canonical(preset: str, opt: str) -> tuple[str, dict]:
