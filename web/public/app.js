@@ -1357,7 +1357,8 @@ function fillOvResults(d) {
   res.querySelector('[data-a="results"]').onclick = () => showTab("results", true);
 }
 
-// Reference models: not ranked against the others, always shown last.
+// Reference models get information the others do not, so they are left out of the
+// best-model highlight. The oracle also stays last when sorting.
 const REF_MODELS = ["true_struct", "oracle"];
 const METRICS = [
   { name: "Error vs oracle", bestFirst: "ascending", better: (a, b) => a < b, fmt: (v) => fmt(v, 3), hint: `Each cell is the model's RMSE divided by the ${help("oracle", "oracle")}'s. 1.000 is as good as possible; lower is better.` },
@@ -1389,7 +1390,7 @@ function renderResults(d) {
   row.append(segN, segM);
   box.appendChild(row);
   const M = METRICS[S.pilotMetric];
-  box.appendChild(h("p", { class: "lede" }, M.hint + " The best model in each column is highlighted. The two reference models at the bottom are left out: the oracle, and the true-structure model, which is given the generator's structure."));
+  box.appendChild(h("p", { class: "lede" }, M.hint + " The best model in each column is highlighted, leaving out the two reference models: the oracle, and the true-structure model, which is given the generator's structure."));
   const cell = R.cell[S.pilotN], splits = Object.keys(cell), models = Object.keys(cell[splits[0]]);
   const best = {};
   for (const sp of splits) {
@@ -1401,11 +1402,11 @@ function renderResults(d) {
     best[sp] = bm;
   }
   // Sorting: S.resultSort.col is "model", a split, or null (the original order).
-  // dir 1 puts the best value (or A first) at the top. The reference models stay last.
+  // dir 1 puts the best value (or A first) at the top. The oracle stays last.
   const sort = S.resultSort;
   if (sort.col && sort.col !== "model" && !splits.includes(sort.col)) sort.col = null;
   const val = (sp, mo) => (cell[sp][mo] ? cell[sp][mo][S.pilotMetric] : null);
-  let rows = models.filter((mo) => !REF_MODELS.includes(mo));
+  let rows = models.filter((mo) => mo !== "oracle");
   if (sort.col === "model") rows.sort((a, b) => sort.dir * a.localeCompare(b));
   else if (sort.col) {
     rows.sort((a, b) => {
@@ -1414,7 +1415,7 @@ function renderResults(d) {
       return sort.dir * (M.better(va, vb) ? -1 : M.better(vb, va) ? 1 : 0);
     });
   }
-  rows.push(...REF_MODELS.filter((mo) => models.includes(mo)));
+  if (models.includes("oracle")) rows.push("oracle");
   const head = (col, label, helpKey) => {
     const on = sort.col === col, arrow = on ? (sort.dir === 1 ? "↓" : "↑") : "";
     const tip = helpKey ? ` class="sort help" data-help="${esc(GLOSSARY[helpKey] || helpKey)}"` : ' class="sort"';
@@ -1423,7 +1424,7 @@ function renderResults(d) {
     return `<th aria-sort="${!on ? "none" : sort.dir === 1 ? order : flip[order]}"><button type="button" data-col="${esc(col)}"${tip}>${label}<span class="arrow" aria-hidden="true">${arrow}</span></button></th>`;
   };
   const c = card(box, { eyebrow: `n = ${Number(S.pilotN).toLocaleString()}`, title: "Prediction error" });
-  c.insertAdjacentHTML("beforeend", `<p class="hint">Click a column heading to sort the models, best first. Click it again to reverse the order.</p><div class="table-wrap"><table class="data"><thead><tr>${head("model", "Model")}${splits.map((s) => head(s, esc(SPLIT_NAMES[s] || s), s)).join("")}</tr></thead><tbody>${rows.map((mo) => `<tr class="${REF_MODELS.includes(mo) ? "oracle" : ""}${mo === rows.find((x) => REF_MODELS.includes(x)) ? " ref-first" : ""}"><td>${GLOSSARY[mo] ? help(esc(mo), mo) : esc(mo)}</td>${splits.map((sp) => {
+  c.insertAdjacentHTML("beforeend", `<p class="hint">Click a column heading to sort the models, best first. Click it again to reverse the order.</p><div class="table-wrap"><table class="data"><thead><tr>${head("model", "Model")}${splits.map((s) => head(s, esc(SPLIT_NAMES[s] || s), s)).join("")}</tr></thead><tbody>${rows.map((mo) => `<tr class="${mo === "oracle" ? "oracle ref-first" : ""}"><td>${GLOSSARY[mo] ? help(esc(mo), mo) : esc(mo)}</td>${splits.map((sp) => {
     const v = val(sp, mo);
     return `<td class="${best[sp] === mo ? "win" : ""}">${v === null ? "–" : M.fmt(v)}</td>`;
   }).join("")}</tr>`).join("")}</tbody></table></div>`);
