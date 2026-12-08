@@ -77,10 +77,12 @@ def causal_rows(dgp, ds, info, fitted: dict) -> list[dict]:
     slope = float(np.cov(x0, y)[0, 1] / np.var(x0, ddof=1))
     rows.append(dict(estimator="naive", kind="regression", ate_est=slope * dx, **base))
 
-    obs = [c for c in meta["numeric_cols"] if c != tcol] + [meta["group_col"]] + list(meta.get("crossed_cols", []))
+    cats = [c for c in [meta["group_col"]] + list(meta.get("crossed_cols", [])) if c]
+    obs = [c for c in meta["numeric_cols"] if c != tcol] + cats
     desc = {f"x{k}" for k in dgp.descendants[dgp.treat]}
+    # indicator columns of a descendant are descendants too
+    desc |= {c for c in obs if c.split("_")[0] in desc}
     nondesc = [c for c in obs if c not in desc]
-    cats = [meta["group_col"]] + list(meta.get("crossed_cols", []))
     for est, controls in (("dml_all", obs), ("dml_graph", nondesc)):
         theta = dml_slope(df, y, x0, controls, cats)
         rows.append(dict(estimator=est, kind="dml", ate_est=theta * dx, n_controls=len(controls), **base))

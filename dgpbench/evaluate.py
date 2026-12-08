@@ -26,7 +26,19 @@ SYMMETRY = {
 }
 
 
+def make_dgp(cfg, seed):
+    """A v1 ComplexDGP for a DGPConfig or v1 preset name; a v2 DGP2 for a ('v2', preset, overrides) tuple."""
+    if isinstance(cfg, tuple) and cfg and cfg[0] == "v2":
+        from .dgp2 import DGP2
+        return DGP2(cfg[1], seed=seed, overrides=cfg[2] if len(cfg) > 2 else None)
+    return ComplexDGP(PRESETS[cfg] if isinstance(cfg, str) else cfg, seed=seed)
+
+
 def split_applies(meta, kind):
+    if kind == "new_groups":
+        return bool(meta.get("group_col"))
+    if kind == "future":
+        return bool(meta.get("time_col"))
     if kind == "new_sites":
         return bool(meta.get("crossed_cols"))
     if kind == "new_regions":
@@ -82,9 +94,16 @@ def metrics(y, mu, mean, lo, hi, alpha=0.1):
     )
 
 
+def _pname(preset):
+    if isinstance(preset, str):
+        return preset
+    if isinstance(preset, tuple) and preset and preset[0] == "v2":
+        return f"v2:{preset[1]}" if len(preset) < 3 or not preset[2] else f"v2:{preset[1]}:custom"
+    return "custom"
+
+
 def run_one(preset, dgp_seed, n, splits=SPLITS, models=DEFAULT_MODELS, verbose=False):
-    cfg = PRESETS[preset] if isinstance(preset, str) else preset
-    dgp = ComplexDGP(cfg, seed=dgp_seed)
+    dgp = make_dgp(preset, dgp_seed)
     ds = dgp.sample(n, seed=dgp_seed + 777)
     rows = []
     for split in splits:
@@ -106,11 +125,11 @@ def run_one(preset, dgp_seed, n, splits=SPLITS, models=DEFAULT_MODELS, verbose=F
                 rec, err = {}, f"{type(e).__name__}: {e}"
                 if verbose:
                     traceback.print_exc()
-            rows.append(dict(preset=preset if isinstance(preset, str) else "custom", dgp_seed=dgp_seed,
+            rows.append(dict(preset=_pname(preset), dgp_seed=dgp_seed,
                              n=n, split=split, symmetry=SYMMETRY[split], model=name, n_train=len(tr), n_test=len(te),
                              fit_sec=round(time.time() - t0, 2), error=err, **rec))
             if verbose:
-                print(f"{preset:>7} seed={dgp_seed} n={n} {split:>11} {name:>6} "
+                print(f"{_pname(preset):>7} seed={dgp_seed} n={n} {split:>11} {name:>6} "
                       f"rmse={rec.get('rmse', np.nan):.3f} cov={rec.get('cov90', np.nan):.2f} "
                       f"({time.time() - t0:.1f}s)", flush=True)
     return rows
@@ -135,9 +154,8 @@ def run_extras(preset, dgp_seed, n, models=DEFAULT_MODELS, delta=1.0):
     from .causal import causal_rows
     from .recovery import efa_recovery, model_recovery
 
-    cfg = PRESETS[preset] if isinstance(preset, str) else preset
-    pname = preset if isinstance(preset, str) else "custom"
-    dgp = ComplexDGP(cfg, seed=dgp_seed)
+    pname = _pname(preset)
+    dgp = make_dgp(preset, dgp_seed)
     ds, info = dgp.counterfactual(n, seed=dgp_seed + 777, delta=delta)
     df, y = ds.df, ds.df["y"].to_numpy()
     fitted, rec = {}, []

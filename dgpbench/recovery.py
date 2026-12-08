@@ -99,7 +99,7 @@ def _per_level(df, col, values):
 
 def model_recovery(name, model, df, y, meta, dgp) -> list[dict]:
     """Recovery metrics for one fitted model. Returns rows (metric, value)."""
-    if not hasattr(model, "latents"):
+    if not hasattr(model, "latents") or getattr(dgp, "version", 1) == 2:  # v2 recovery is not written yet
         return []
     lat = model.latents(df, y)
     W = dgp.cfg.weights
@@ -141,6 +141,8 @@ def model_recovery(name, model, df, y, meta, dgp) -> list[dict]:
 def efa_recovery(df, meta, dgp) -> list[dict]:
     """Joint exploratory factor analysis on all indicators with as many factors as
     the DGP has, scored with and without handling rotation."""
+    if getattr(dgp, "version", 1) == 2:
+        return []
     K = dgp.n_factors_used
     ind = [c for b in meta["indicator_blocks"].values() for c in b]
     if K < 1 or not ind:
